@@ -713,7 +713,7 @@ html.studio-on body>*:not(.studio){visibility:hidden}
     // Если холст уже крутится от ▶, кисть его не трогает.
     let brushSpin = false;
     function brushSpinStart() {
-        if (!instantOn || mode !== 'spin' || (raf && !braking && !brushSpin)) return;
+        if (!instantOn || mode !== 'spin' || (raf && !stopPlan && !brushSpin)) return;
         brushSpin = true;
         spin();
         omega = Math.max(omega, OMEGA);
@@ -743,11 +743,12 @@ html.studio-on body>*:not(.studio){visibility:hidden}
     cv.addEventListener('pointerup', stopDraw);
     cv.addEventListener('pointercancel', e => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; drawing = null; cancelStroke(); brushSpinEnd(); });
 
-    // Раскрутка как у плеера: ▶ разгоняет холст, и он крутится, пока не нажмут ■; ■ — быстрое торможение.
-    // Под конец холст доворачивается до ровного положения — один раз, до конца (rest запоминается): иначе доворот
-    // снова разгонял бы холст, тот проскакивал ровное положение, и вращение не кончалось.
+    // Раскрутка как у плеера: ▶ разгоняет холст, и он крутится, пока не нажмут ■. ■ — торможение с постоянным
+    // замедлением: скорость на входе равна ходу, на выходе — нулю, а холст встаёт в ровное положение.
+    // Угол идёт по квадратичной кривой, скорость — по прямой, поэтому на стыке с вращением нет излома.
     const OMEGA = 15;   // рад/с на полном ходу
-    let spinUntil = 0, raf = 0, last = 0, braking = false, rest = null;
+    const TURN = Math.PI * 2;
+    let spinUntil = 0, raf = 0, last = 0, stopPlan = null;
     const playBtn = $('.play'), instantBtn = $('.instant');
     const PLAY_ICON = playBtn.innerHTML,
         STOP_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg>';
@@ -785,43 +786,57 @@ html.studio-on body>*:not(.studio){visibility:hidden}
         if (mode === 'instant') { develop(); return; }
         const now = performance.now();
         spinUntil = Infinity;
-        braking = false;
-        rest = null;
+        stopPlan = null;
         buttons(true);
         if (!raf) { last = now; raf = requestAnimationFrame(tick); }
     }
+    // План остановки: холст теряет ход с постоянным замедлением и встаёт ровно. Ход за торможение dist, скорость v:
+    // замедление v²/2dist, длительность 2dist/v. Тогда скорость в начале ровно v (как была), в конце — нуль, и
+    // кривая вращения не рвётся.
+    function planStop() {
+        const v = omega;
+        if (v < .25) { angle = Math.round(angle / TURN) * TURN; omega = 0; return; }
+        // ровное положение впереди, но не ближе ~0,6 с торможения: короче — и стык выглядел бы рывком
+        let target = Math.ceil(angle / TURN) * TURN;
+        while (target - angle < v * .3) target += TURN;
+        let dist = target - angle, dur = 2 * dist / v;
+        // медленный ход: до ровного впереди ехать слишком долго — доворачиваем к ближайшему, пусть и назад
+        if (dur > 1.9) {
+            const near = Math.round(angle / TURN) * TURN;
+            if (Math.abs(near - angle) < dist) { dist = near - angle; dur = 2 * Math.abs(dist) / v; }
+        }
+        // время копим теми же кадрами, что и вращение (dt ограничен сверху): иначе на медленном кадре
+        // торможение шло бы по стенным часам и в первый же кадр скакало вперёд
+        stopPlan = { a0: angle, dist, dur, t: 0 };
+    }
     function stop() {
         if (mode === 'fluid') { if (tilting) tiltStop(); return; }
-        if (!raf || braking) return;
+        if (!raf || stopPlan) return;
         spinUntil = 0;
-        braking = true;
+        planStop();
         buttons(false);
     }
     function tick(now) {
         const dt = Math.min(.033, (now - last) / 1000);
         last = now;
-        const TURN = Math.PI * 2;
-        if (now < spinUntil) {
+        if (stopPlan) {
+            // торможение: скорость падает по прямой от хода до нуля, угол — квадратичная кривая до ровного
+            stopPlan.t = Math.min(stopPlan.dur, stopPlan.t + dt);
+            const u = stopPlan.t / stopPlan.dur;
+            angle = stopPlan.a0 + stopPlan.dist * (2 * u - u * u);
+            omega = 2 * stopPlan.dist * (1 - u) / stopPlan.dur;
+            if (u >= 1) { stopPlan = null; omega = 0; angle = 0; }
+        } else if (now < spinUntil) {
             omega += (OMEGA - omega) * Math.min(1, dt * 3);       // разгон ~0,7 с
             angle += omega * dt;
-        } else if (rest === null && omega > 3) {
-            omega -= omega * Math.min(1, dt * (braking ? 5 : 1.6));  // замедление: ~1,5 с, по кнопке ~0,4 с
-            angle += omega * dt;
-        } else {
-            // доворот до ближайшего ровного положения впереди
-            if (rest === null) rest = Math.ceil(angle / TURN + .05) * TURN;
-            const was = angle;
-            angle += (rest - angle) * Math.min(1, dt * (braking ? 7 : 3.2));  // по кнопке — быстрее
-            omega = (angle - was) / Math.max(dt, 1e-3);
-            if (rest - angle < .003) { angle = rest; omega = 0; }
         }
         // на ходу холст только вращается, масштаб тот же (в «проявке» он стоит на месте)
         const turning = omega && mode === 'spin';
         cv.style.transform = sv.style.transform = turning ? `rotate(${angle}rad)` : '';
         flow(dt);
         if (drawing && brush && hand) brushTo(hand);
-        if (omega > 0 || now < spinUntil) raf = requestAnimationFrame(tick);
-        else { raf = 0; omega = 0; angle = 0; rest = null; braking = false; buttons(false); }
+        if (stopPlan || now < spinUntil) raf = requestAnimationFrame(tick);
+        else { raf = 0; omega = 0; angle = 0; buttons(false); }
     }
     function flow(dt) {
         const cx = W / 2, cy = H / 2, scale = Math.min(W, H) / 400, w2 = omega * omega, light = GROUNDS[material].light;
