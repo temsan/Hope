@@ -984,7 +984,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
     let tilt = [0, 0], tiltGoal = [0, 0], tilting = false, tiltT = 0, tiltA0 = 0, tiltUntil = 0, tiltDrag = null, fRaf = 0, fLast = 0, settleUntil = 0, fluidTime = 0, fluidFrame = 0;
     // границы краски на сетке и прошлый прямоугольник отрисовки (в точках холста)
     let fBX0 = 1, fBX1 = -1, fBY0 = 1, fBY1 = -1, rPX0 = 0, rPY0 = 0, rPX1 = 0, rPY1 = 0;
-    let stepAcc = 0, stepCost = 8;   // накопитель времени шага и его скользящая стоимость, мс
+    let stepAcc = 0, stepCost = 8, boundsDirty = true;   // время шага, его стоимость и «границы краски устарели»
     function fluidEnsure() {
         // больше ~120 тысяч клеток шаг течения не успевает за кадром — на крупном холсте сетку берём грубее
         FS = Math.max(2, Math.ceil(Math.sqrt((W * H) / 70000)));
@@ -1059,6 +1059,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
     }
     function fluidReset() {
         if (fH) { fH.fill(0); fC.fill(0); }
+        boundsDirty = true;
         fBase = null;
     }
     const gradColor = (cs, f) => {
@@ -1107,6 +1108,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
                 if (Math.random() < .022 * (1 - q)) seedCell(xx, yy, 2.4);
             }
         }
+        boundsDirty = true;
         fluidRender();
         fluidWake(1.6);
     }
@@ -1157,7 +1159,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
         // Наклон задаёт не только уклон, но и злость вихрей: на ровном холсте краска почти стоит,
         // при наклоне её рвёт на жгуты и закручивает — как акрил по воде.
         const tv = Math.min(1.6, Math.hypot(gxv, gyv));
-        const swLo = (4 + 50 * tv) * dt, swHi = (4 + 40 * tv) * dt;
+        const swLo = 50 * tv * dt, swHi = 40 * tv * dt;   // без наклона вихрей нет: ровная доска не течёт
         const phase = .5 + .5 * Math.sin(fluidTime * .9);
         const phase2 = .5 + .5 * Math.sin(fluidTime * 1.7 + 1.2);
         const ox = Math.round(gxv * 2), oy = Math.round(gyv * 2);
@@ -1212,7 +1214,8 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
             }
         }
         fBX0 = bx0; fBX1 = bx1; fBY0 = by0; fBY1 = by1;
-        const D = (1.4 + 3 * tv) * dt;   // наклон сильнее — края лужей размазываются шире
+        boundsDirty = false;
+        const D = 3 * tv * dt;   // растекание тоже только от наклона
         const move = (i, j) => {
             const a = fH[i], b = fH[j];
             let F = D * (a * a - b * b);
@@ -1254,6 +1257,16 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
         }
         // Краска занимает часть холста — считаем и грузим только её прямоугольник, а не весь холст.
         let px0 = 0, py0 = 0, px1 = 0, py1 = 0;
+        if (boundsDirty) {
+            // Границы считает шаг течения, но сразу после капли шага может не быть (доска ровная) — тогда
+            // обходим сетку один раз, иначе свежая капля не попадала в кадр и не рисовалась.
+            let bx0 = w, bx1 = -1, by0 = h, by1 = -1;
+            for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+                if (fH[i] > .02) { if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; }
+            }
+            fBX0 = bx0; fBX1 = bx1; fBY0 = by0; fBY1 = by1;
+            boundsDirty = false;
+        }
         if (fBX1 >= 0) {
             px0 = Math.max(0, (fBX0 - 2) * FS); px1 = Math.min(OW, (fBX1 + 3) * FS);
             py0 = Math.max(0, (fBY0 - 2) * FS); py1 = Math.min(OH, (fBY1 + 3) * FS);
@@ -1335,7 +1348,10 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
         // остаётся плавным, а процессор не забирается целиком. Замер — скользящее среднее.
         stepAcc = Math.min(.08, stepAcc + dt);
         const stride = stepCost > 11 ? .03 : .016;
-        if (stepAcc >= stride) {
+        const tv = Math.hypot(tilt[0], tilt[1]);
+        // Краска течёт только когда холст наклонён: ровная доска ничего не размазывает. Иначе любой мазок в
+        // одной точке тянул за собой всю картину — течение-то считается по всему холсту.
+        if (tv > .012 && stepAcc >= stride) {
             const sdt = Math.min(.04, stepAcc);
             stepAcc = 0;
             fluidTime += sdt;
@@ -1599,6 +1615,9 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
     if (btn) btn.onclick = open;
     window.__openStudio = open;  // для проверки
 })();
+
+
+
 
 
 
