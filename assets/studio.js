@@ -973,25 +973,36 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
         swX = A(); swY = A(); sw2X = A(); sw2Y = A();
         hiX = A(); hiY = A(); hi2X = A(); hi2Y = A();
         fVX = A(); fVY = A(); fA = A(); fT1 = A(); fT2 = A();
-        // Завихрения — ротор плавного шума на случайной решётке (случайные значения в узлах и сглаженная
-        // интерполяция). Синусоиды давали повторяющийся узор с ровным шагом, у решётки повторов нет.
-        // Крупный масштаб ведёт поток, мелкий рвёт краску на жгуты.
-        const noise2 = cell => {
-            const gw = Math.ceil(w / cell) + 3, gh = Math.ceil(h / cell) + 3;
-            const g = new Float32Array(gw * gh);
-            for (let i = 0; i < g.length; i++) g[i] = Math.random() * 2 - 1;
-            const sm = t => t * t * (3 - 2 * t);
+        // Завихрения — ротор градиентного шума (Перлин): в узле решётки задаётся не высота, а наклон, поэтому
+        // потенциал гладкий и производная не рвётся на границах клеток. Высоты в узлах (value noise) давали
+        // ровно ту «лесенку»: краска собиралась в вертикально-горизонтальный лабиринт по линиям решётки.
+        // Решётка каждого октава повёрнута на свой угол — осей не видно.
+        const noiseG = (cell, ang) => {
+            const ca = Math.cos(ang), sa = Math.sin(ang), span = (w + h) / cell;
+            const gw = Math.ceil(span) + 4, g = new Float32Array(gw * gw * 2);
+            for (let i = 0; i < gw * gw; i++) {
+                const a = Math.random() * Math.PI * 2;
+                g[i * 2] = Math.cos(a); g[i * 2 + 1] = Math.sin(a);
+            }
+            const fade = t => t * t * t * (t * (t * 6 - 15) + 10), sh = span / 2 + 2;
             return (x, y) => {
-                const fx = x / cell, fy = y / cell, ix = Math.floor(fx), iy = Math.floor(fy);
-                const tx = sm(fx - ix), ty = sm(fy - iy);
-                const i00 = iy * gw + ix, i10 = i00 + 1, i01 = i00 + gw, i11 = i01 + 1;
-                const a = g[i00] + (g[i10] - g[i00]) * tx, b = g[i01] + (g[i11] - g[i01]) * tx;
-                return a + (b - a) * ty;
+                const ux = (x * ca - y * sa) / cell + sh, uy = (x * sa + y * ca) / cell + sh;
+                const fx = Math.floor(ux), fy = Math.floor(uy), tx = ux - fx, ty = uy - fy;
+                const ix0 = ((fx % gw) + gw) % gw, ix1 = (ix0 + 1) % gw;
+                const iy0 = ((fy % gw) + gw) % gw, iy1 = (iy0 + 1) % gw;
+                const i00 = (iy0 * gw + ix0) * 2, i10 = (iy0 * gw + ix1) * 2, i01 = (iy1 * gw + ix0) * 2, i11 = (iy1 * gw + ix1) * 2;
+                const n00 = g[i00] * tx + g[i00 + 1] * ty;
+                const n10 = g[i10] * (tx - 1) + g[i10 + 1] * ty;
+                const n01 = g[i01] * tx + g[i01 + 1] * (ty - 1);
+                const n11 = g[i11] * (tx - 1) + g[i11 + 1] * (ty - 1);
+                const u = fade(tx), v = fade(ty);
+                const a = n00 + (n10 - n00) * u, b = n01 + (n11 - n01) * u;
+                return a + (b - a) * v;
             };
         };
-        // поле завихрений: потенциал из двух решёток, скорость — его ротор; приводим к общей амплитуде
+        // поле завихрений: потенциал из двух октав, скорость — его ротор; приводим к общей амплитуде
         const field = (outX, outY, cells, gain) => {
-            const ns = cells.map(noise2), P = new Float32Array(n);
+            const ns = cells.map(c => noiseG(c, rnd(0, Math.PI * 2))), P = new Float32Array(n);
             for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
                 let v = 0;
                 for (let k = 0; k < ns.length; k++) v += ns[k](x, y) * (k ? .55 : 1);
