@@ -1219,8 +1219,8 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
         const H0 = tH;   // толщина до шага — по ней цвет обратно из количества
         H0.set(fH);
         const fields = [fR, fG, fB, fC];
-        // Цвет — одним проходом: четыре канала через BFECC стоили больше, чем давали (течение всё равно мешает
-        // краски). Толщина — с поправкой ошибки: по ней виден край, ему нужна чёткость.
+        // Перенос с поправкой ошибки (BFECC) для цвета: он держит край краски чётким и не мылит слои —
+        // именно так растекание выглядело реалистично. Дорого, поэтому сетка ниже и шаг адаптивный.
         const bf = (F, out) => {
             fluidAdvect(F, fT1, 1, null);
             fluidAdvect(fT1, fT2, -1, null);
@@ -1231,7 +1231,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
         for (let c = 0; c < 4; c++) {
             const F = fields[c];
             for (let i = 0; i < n; i++) fA[i] = F[i] * H0[i];
-            fluidAdvectPlain(fA, outs[c]);
+            bf(fA, outs[c]);
         }
         bf(H0, fH);
         // Заодно запоминаем, где краска есть: отрисовывать весь холст каждый кадр незачем — только этот кусок.
@@ -1337,9 +1337,9 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
                 const c = (fC[i] * a00 + fC[i + 1] * a10 + fC[i + w] * a01 + fC[i + w + 1] * a11) / sa;
                 if (c > .3) {
                     const t0 = Math.min(1, Math.max(0, (c - .45) / .2)), t = t0 * t0 * (3 - 2 * t0);
-                    r += (1 - r) * .28 * t; g += (1 - g) * .28 * t; b += (1 - b) * .28 * t;
+                    r += (1 - r) * .1 * t; g += (1 - g) * .1 * t; b += (1 - b) * .1 * t;
                     // кайма шире и мягче: узкая привязывалась к клеткам и давала решётку
-                    const rim = Math.max(0, 1 - Math.abs(c - .45) / .2) * .16;
+                    const rim = Math.max(0, 1 - Math.abs(c - .45) / .22) * .06;
                     r *= 1 - rim; g *= 1 - rim; b *= 1 - rim;
                 }
                 const lit = 1 + Math.max(-.06, Math.min(.06, (h00 - h11) * .3));
@@ -1654,6 +1654,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
     if (btn) btn.onclick = open;
     window.__openStudio = open;  // для проверки
 })();
+
 
 
 
