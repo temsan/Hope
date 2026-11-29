@@ -60,11 +60,14 @@
     const css = `
 .studio{position:fixed;inset:0;z-index:5000;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr);
   gap:.4rem clamp(1rem,3vw,3rem);padding:clamp(.7rem,2vw,1.6rem);height:100vh;height:100dvh;overflow:hidden;align-items:stretch;
+  touch-action:none;overscroll-behavior:none;
   background:radial-gradient(ellipse at 50% 45%,#16131a 0%,#050608 75%);
   color:#efe7d8;font-family:Manrope,sans-serif;opacity:0;transition:opacity .35s}
 .studio.open{opacity:1}
 /* мастерская закрывает весь экран: страницу под ней не рисуем вовсе */
 html.studio-on body>*:not(.studio){visibility:hidden}
+/* и не листаем: колесо и жест остаются мастерской */
+html.studio-on,html.studio-on body{overscroll-behavior:none}
 .studio .toolbar{grid-column:1/-1;justify-self:center;display:grid;justify-items:center;gap:.5rem}
 .studio .tools{display:flex;align-items:center;gap:.5rem}
 .studio .sep{width:1px;height:1.6rem;background:#efe7d833;flex:none}
@@ -96,7 +99,7 @@ html.studio-on body>*:not(.studio){visibility:hidden}
 .studio canvas{display:block;border-radius:4px;box-shadow:0 30px 80px #000c,0 0 0 1px #efe7d814;touch-action:none;cursor:crosshair;
   will-change:transform}
 .studio .side{grid-column:2;grid-row:2;display:grid;gap:1.1rem;justify-items:start;align-self:center;align-content:center;
-  width:clamp(16.5rem,24vw,18.5rem);max-height:100%;overflow-y:auto;overscroll-behavior:contain}
+  width:clamp(16.5rem,24vw,18.5rem);max-height:100%;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
 .studio h2{margin:0;font:400 clamp(1.8rem,3.4vw,2.8rem)/.9 Spectral,serif;letter-spacing:-.04em}
 .studio h2 em{color:#d6b775}
 .studio p{margin:0;color:#efe7d89e;font-size:.82rem;line-height:1.6}
@@ -1408,6 +1411,12 @@ html.studio-on body>*:not(.studio){visibility:hidden}
         if (opener) opener.focus();
     }
     $('.close').onclick = close;
+    // Пока мастерская открыта, страница под ней не листается: колесо над холстом — масштаб, над панелью — сама
+    // панель, всё остальное гасим. Иначе прокрутка улетала в пролёт под мастерской.
+    root.addEventListener('wheel', e => {
+        if (e.target.closest('.side')) return;   // панель листается сама
+        e.preventDefault();
+    }, { passive: false });
     root.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
     // стрелки и пробел внутри мастерской не листают галерею и пролёт
     root.addEventListener('keydown', e => e.stopPropagation());
