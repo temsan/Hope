@@ -58,8 +58,9 @@
     let material = 'dark', medium = 'acrylic';
 
     const css = `
-.studio{position:fixed;inset:0;z-index:5000;display:grid;grid-template-columns:auto auto;align-items:center;justify-content:center;
-  gap:clamp(1rem,4vw,3.5rem);padding:clamp(1rem,3vw,2.5rem);background:radial-gradient(ellipse at 50% 45%,#16131a 0%,#050608 75%);
+.studio{position:fixed;inset:0;z-index:5000;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr);
+  gap:.4rem clamp(1rem,3vw,3rem);padding:clamp(.7rem,2vw,1.6rem);height:100vh;height:100dvh;overflow:hidden;align-items:stretch;
+  background:radial-gradient(ellipse at 50% 45%,#16131a 0%,#050608 75%);
   color:#efe7d8;font-family:Manrope,sans-serif;opacity:0;transition:opacity .35s}
 .studio.open{opacity:1}
 /* мастерская закрывает весь экран: страницу под ней не рисуем вовсе */
@@ -86,14 +87,16 @@ html.studio-on body>*:not(.studio){visibility:hidden}
   .studio .play:hover{background:#d6b775;border-color:#d6b775}
 }
 .studio[hidden]{display:none}
-.studio .board-wrap{position:relative;display:grid;place-items:center;touch-action:none}
+.studio .board-wrap{position:relative;grid-column:1;grid-row:2;display:grid;place-items:center;min-width:0;min-height:0;
+  width:100%;height:100%;touch-action:none}
 .studio .board-wrap.zoomed{overflow:hidden;border-radius:4px}
 .studio .view{display:grid;transform-origin:50% 50%}
 .studio .view>canvas{grid-area:1/1}
 .studio canvas.stroke{box-shadow:none;pointer-events:none}
 .studio canvas{display:block;border-radius:4px;box-shadow:0 30px 80px #000c,0 0 0 1px #efe7d814;touch-action:none;cursor:crosshair;
   will-change:transform}
-.studio .side{display:grid;gap:1.2rem;justify-items:start;max-width:18.5rem}
+.studio .side{grid-column:2;grid-row:2;display:grid;gap:1.1rem;justify-items:start;align-self:center;align-content:center;
+  width:clamp(16.5rem,24vw,18.5rem);max-height:100%;overflow-y:auto;overscroll-behavior:contain}
 .studio h2{margin:0;font:400 clamp(1.8rem,3.4vw,2.8rem)/.9 Spectral,serif;letter-spacing:-.04em}
 .studio h2 em{color:#d6b775}
 .studio p{margin:0;color:#efe7d89e;font-size:.82rem;line-height:1.6}
@@ -114,8 +117,8 @@ html.studio-on body>*:not(.studio){visibility:hidden}
 .studio .med svg .wash{opacity:.45}
 .studio .med[aria-pressed=true]{background:#efe7d8;color:#050608}
 .studio .mat-name{font-size:.72rem;color:#efe7d8b3;letter-spacing:.04em}
-.studio .paints{display:grid;grid-template-columns:repeat(8,1.85rem);gap:.45rem}
-.studio .paint{width:1.85rem;height:1.85rem;border-radius:46% 54% 50% 50%/55% 45% 55% 45%;border:0;cursor:pointer;padding:0;
+.studio .paints{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:.45rem;width:100%;max-width:18.5rem;justify-self:center}
+.studio .paint{width:100%;height:auto;aspect-ratio:1;border-radius:46% 54% 50% 50%/55% 45% 55% 45%;border:0;cursor:pointer;padding:0;
   box-shadow:inset -4px -5px 8px #0006,inset 3px 3px 6px #fff4;transition:transform .15s}
 .studio .paint[aria-pressed=true]{transform:scale(1.18);outline:2px solid #efe7d8;outline-offset:3px}
 .studio .sizes{display:flex;gap:.5rem;align-items:center}
@@ -132,10 +135,9 @@ html.studio-on body>*:not(.studio){visibility:hidden}
 .studio .size[aria-pressed=true]{border-color:#efe7d8}
 .studio .close{position:absolute;top:1rem;right:1.2rem;background:none;border:0;color:#efe7d8b0;font-size:1.6rem;cursor:pointer;line-height:1}
 @media (max-width:760px){
-  .studio{grid-template-columns:1fr;grid-template-rows:auto auto auto;align-content:start;gap:.8rem;
-    padding:max(.8rem,env(safe-area-inset-top)) 0 max(1.2rem,env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain}
-  .studio .board-wrap{width:100vw}
-  .studio .side{padding-inline:.6rem}
+  .studio{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;align-content:stretch;gap:.45rem;
+    padding:max(.5rem,env(safe-area-inset-top)) 0 max(.5rem,env(safe-area-inset-bottom))}
+  .studio .board-wrap{grid-column:1;grid-row:2;width:100%}
   /* вращающиеся углы холста уходят под панели, а не поверх них; справа от кнопок — место крестику */
   .studio .side,.studio .toolbar{position:relative;z-index:1}
   .studio .toolbar{padding-right:2rem}
@@ -144,13 +146,36 @@ html.studio-on body>*:not(.studio){visibility:hidden}
   .studio .mode{padding:0;width:2.35rem;justify-content:center}
   .studio .mode .lbl,.studio .instant .lbl{display:none}
   .studio .instant{width:2.5rem;padding:0}
-  .studio .side{order:2;max-width:none;justify-items:center;text-align:center;gap:.65rem}
-  .studio .mats{justify-items:center}
+  /* панель прижата к низу и не растягивает окно: холст забирает всё, что осталось между ней и кнопками */
+  .studio .side{grid-column:1;grid-row:3;width:auto;max-height:none;overflow:visible;align-self:end;align-content:end;
+    justify-items:center;text-align:center;gap:.5rem;padding-inline:.6rem}
+  .studio .mats{justify-items:center;gap:.4rem}
   .studio .mats-row,.studio .media-row,.studio .shapes-row{flex-wrap:nowrap}
-  .studio .paints{grid-template-columns:repeat(8,1.9rem);gap:.4rem}
-  .studio .paint{width:1.9rem;height:1.9rem}
+  .studio .paints{gap:.4rem}
   .studio .row2{flex-wrap:nowrap;justify-content:center}
-  .studio h2,.studio .side p{display:none}
+  .studio h2,.studio .side p,.studio .mat-name{display:none}
+}
+/* низкое окно (телефон боком, ноутбук с узкой высотой): панель сбоку и компактнее — холсту остаётся высота */
+@media (max-height:620px) and (orientation:landscape){
+  .studio{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr);gap:.3rem clamp(.6rem,2vw,1.6rem);padding:.5rem .6rem}
+  .studio .toolbar{grid-column:1/-1;padding-right:1.6rem}
+  .studio .board-wrap{grid-column:1;grid-row:2;width:100%}
+  .studio .side{grid-column:2;grid-row:2;width:clamp(11rem,26vw,15rem);max-height:100%;overflow-y:auto;align-self:center;
+    align-content:center;justify-items:start;text-align:left;gap:.45rem;padding-inline:0}
+  .studio h2,.studio .side p,.studio .mat-name{display:none}
+  .studio .tool{height:2.1rem;min-width:2.1rem}
+  .studio .play{width:2.4rem;height:2.4rem}
+  .studio .mode{height:1.9rem;padding:0 .6rem}
+  .studio .mode .lbl{display:none}
+  .studio .paints{grid-template-columns:repeat(8,minmax(0,1fr));gap:.3rem;max-width:15rem}
+  .studio .row2{flex-wrap:wrap;gap:.35rem}
+  .studio .mixbar{width:3.6rem}
+  .studio .mats{gap:.3rem}
+  .studio .shape,.studio .mat{width:1.9rem;height:1.9rem}
+  .studio .med{width:2rem;height:2rem}
+  .studio .size,.studio .mixbtn{width:2rem;height:2rem}
+  .studio .shape,.studio .mat{width:2rem;height:2rem}
+  .studio .med{width:2.2rem;height:2.2rem}
 }
 @media (max-width:360px){
   .studio .tools{gap:.25rem}
@@ -256,10 +281,13 @@ html.studio-on body>*:not(.studio){visibility:hidden}
     const copyCv = src => { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; c.getContext('2d').drawImage(src, 0, 0); return c; };
     const rnd = (a, b) => a + (b - a) * Math.random();
     function layout() {
-        const narrow = innerWidth <= 760;
-        // на телефоне холст во всю ширину экрана; панели под ним листаются
-        const maxH = narrow ? innerHeight * .78 : innerHeight * .76, maxW = narrow ? innerWidth : innerWidth * .6;
-        const ar = SHAPES[shape].ar, h = Math.min(maxH, maxW / ar), w = h * ar;
+        // Холст занимает всю площадь, что оставили панели: меряем саму обёртку, а не доли окна, — иначе на
+        // низком окне холст вылезал за экран и панели уезжали вниз под прокрутку.
+        const ar = SHAPES[shape].ar;
+        const bw = wrap.clientWidth, bh = wrap.clientHeight;
+        if (!bw || !bh) return;
+        const maxW = Math.max(40, bw - 8), maxH = Math.max(40, bh - 8);
+        const h = Math.min(maxH, maxW / ar), w = h * ar;
         root.dataset.shape = shape;
         const nd = Math.min(2, devicePixelRatio || 1);
         if (Math.round(w) === W && Math.round(h) === H && nd === d) return;
@@ -924,26 +952,37 @@ html.studio-on body>*:not(.studio){visibility:hidden}
     // тем быстрее, — по пути она закручивается и тянет за собой соседние краски, переплетая их. В свежей краске
     // рассыпаны капельки (как силикон в заливке): течение вытягивает их в ячейки, сквозь которые проступает
     // нижний тон, с тёмной каймой по краю. Слой ложится поверх того, что уже было на холсте.
-    const FS = 2;
-    let fw = 0, fh = 0, fR, fG, fB, fH, fC, tR, tG, tB, tH, tC, swX, swY, fVX, fVY, fA, fT1, fT2, fImg = null, fBase = null, pourLast = null;
+    let FS = 2;   // сколько точек холста на клетку сетки: крупный холст — сетка грубее, иначе шаг течения не успевает
+    let fw = 0, fh = 0, fR, fG, fB, fH, fC, tR, tG, tB, tH, tC, swX, swY, sw2X, sw2Y, hiX, hiY, hi2X, hi2Y, fVX, fVY, fA, fT1, fT2, fImg = null, fBase = null, pourLast = null;
     const fCv = document.createElement('canvas'), fctx = fCv.getContext('2d');
-    let tilt = [0, 0], tiltGoal = [0, 0], tilting = false, tiltT = 0, tiltA0 = 0, tiltUntil = 0, tiltDrag = null, fRaf = 0, fLast = 0, settleUntil = 0;
+    let tilt = [0, 0], tiltGoal = [0, 0], tilting = false, tiltT = 0, tiltA0 = 0, tiltUntil = 0, tiltDrag = null, fRaf = 0, fLast = 0, settleUntil = 0, fluidTime = 0;
     function fluidEnsure() {
+        // больше ~120 тысяч клеток шаг течения не успевает за кадром — на крупном холсте сетку берём грубее
+        FS = Math.max(2, Math.ceil(Math.sqrt((W * H) / 120000)));
         const w = Math.max(8, Math.round(W / FS)), h = Math.max(8, Math.round(H / FS));
         if (w === fw && h === fh && fH) return;
         fw = w; fh = h;
         const n = w * h, A = () => new Float32Array(n);
-        fR = A(); fG = A(); fB = A(); fH = A(); fC = A(); tR = A(); tG = A(); tB = A(); tH = A(); tC = A(); swX = A(); swY = A();
+        fR = A(); fG = A(); fB = A(); fH = A(); fC = A(); tR = A(); tG = A(); tB = A(); tH = A(); tC = A();
+        swX = A(); swY = A(); sw2X = A(); sw2Y = A();
+        hiX = A(); hiY = A(); hi2X = A(); hi2Y = A();
         fVX = A(); fVY = A(); fA = A(); fT1 = A(); fT2 = A();
-        // завихрения — ротор плавного шума: краска закручивается, а не съезжает ровным листом
-        const ph = [rnd(0, 9), rnd(0, 9), rnd(0, 9)];
-        const pot = (x, y) => Math.sin(x * .045 + ph[0]) * Math.cos(y * .05 + ph[1]) + .5 * Math.sin((x + y) * .09 + ph[2]) +
-            .35 * Math.cos(x * .13 - y * .11 + ph[1]);
-        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-            const i = y * w + x;
-            swX[i] = (pot(x, y + 1) - pot(x, y - 1)) * 2;
-            swY[i] = -(pot(x + 1, y) - pot(x - 1, y)) * 2;
-        }
+        // Завихрения — ротор плавного шума, двумя масштабами. Крупный задаёт общее течение, мелкий рвёт краску
+        // на жгуты и закручивает их, как акрил по воде. В каждом масштабе два поля с разными фазами: в кадре они
+        // смешиваются, и вихри «дышат» — перестраиваются на ходу.
+        const curl = (p, outX, outY, f = 1) => {
+            const pot = (x, y) => Math.sin(x * .045 * f + p[0]) * Math.cos(y * .05 * f + p[1]) +
+                .5 * Math.sin((x + y) * .09 * f + p[2]) + .35 * Math.cos(x * .13 * f - y * .11 * f + p[1]);
+            for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+                const i = y * w + x;
+                outX[i] = (pot(x, y + 1) - pot(x, y - 1)) * 2;
+                outY[i] = -(pot(x + 1, y) - pot(x - 1, y)) * 2;
+            }
+        };
+        curl([rnd(0, 9), rnd(0, 9), rnd(0, 9)], swX, swY, 1);
+        curl([rnd(0, 9), rnd(0, 9), rnd(0, 9)], sw2X, sw2Y, 1);
+        curl([rnd(0, 9), rnd(0, 9), rnd(0, 9)], hiX, hiY, 3.4);
+        curl([rnd(0, 9), rnd(0, 9), rnd(0, 9)], hi2X, hi2Y, 3.4);
         fCv.width = W; fCv.height = H;      // рисуем в точках холста, а не по грубой сетке: край без ступенек
         fImg = fctx.createImageData(W, H);
         fBase = null;
@@ -1020,17 +1059,36 @@ html.studio-on body>*:not(.studio){visibility:hidden}
     // чёрное из пустых клеток. Перенос с поправкой ошибки (BFECC: вперёд, назад, поправка, снова вперёд) почти не
     // размывает: слои цвета и ячейки остаются чёткими. Потом растекание: толстое отдаёт соседям, тонкое стоит.
     function fluidStep(dt) {
-        const w = fw, h = fh, n = w * h, gxv = tilt[0], gyv = tilt[1], spd = 60 * dt, sw = 6 * dt;
+        const w = fw, h = fh, n = w * h, gxv = tilt[0], gyv = tilt[1], spd = 30 * dt;
+        // Наклон задаёт не только уклон, но и злость вихрей: на ровном холсте краска почти стоит,
+        // при наклоне её рвёт на жгуты и закручивает — как акрил по воде.
+        const tv = Math.min(1.6, Math.hypot(gxv, gyv));
+        const swLo = (4 + 50 * tv) * dt, swHi = (4 + 40 * tv) * dt;
+        const phase = .5 + .5 * Math.sin(fluidTime * .9);
+        const phase2 = .5 + .5 * Math.sin(fluidTime * 1.7 + 1.2);
+        // вихри едут вместе с краской вниз по уклону, а не стоят на месте
+        const sxo = ((Math.round(fluidTime * gxv * 9) % w) + w) % w;
+        const syo = ((Math.round(fluidTime * gyv * 9) % h) + h) % h;
+        const hxo = ((Math.round(fluidTime * (gxv * 17 + .7)) % w) + w) % w;
+        const hyo = ((Math.round(fluidTime * (gyv * 17 + .5)) % h) + h) % h;
         const ox = Math.round(gxv * 2), oy = Math.round(gyv * 2);
+        const MAXV = 2.6;   // клеток за кадр: больше — перенос BFECC разваливается в кашу
         for (let y = 0, i = 0; y < h; y++) {
+            const drift = ((y + syo) % h) * w, driftHi = ((y + hyo) % h) * w;
             for (let x = 0; x < w; x++, i++) {
                 // скорость по толщине здесь или чуть выше по склону — так фронт краски наползает на пустое
                 const ux = x - ox, uy = y - oy, hu = ux >= 0 && ux < w && uy >= 0 && uy < h ? fH[uy * w + ux] : 0;
                 // скорость растёт с квадратом толщины: толстое бежит, тонкая плёнка почти стоит — краска тянется
-                const t = Math.max(fH[i], hu), m = Math.min(2.2, t * t * 1.3);
+                const t = Math.max(fH[i], hu), m = Math.min(2.8, t * 2.6);   // вязкость: тонкая плёнка ползёт, лужа бежит
                 if (m < .002) { fVX[i] = fVY[i] = 0; continue; }
-                fVX[i] = (gxv * spd + swX[i] * sw) * m;
-                fVY[i] = (gyv * spd + swY[i] * sw) * m;
+                const j = drift + (x + sxo) % w, jh = driftHi + (x + hxo) % w;
+                // крупные вихри ведут поток, мелкие рвут его на жгуты
+                const sx = (swX[j] + (sw2X[j] - swX[j]) * phase) * swLo + (hiX[jh] + (hi2X[jh] - hiX[jh]) * phase2) * swHi;
+                const sy = (swY[j] + (sw2Y[j] - swY[j]) * phase) * swLo + (hiY[jh] + (hi2Y[jh] - hiY[jh]) * phase2) * swHi;
+                let vx = (gxv * spd + sx) * m, vy = (gyv * spd + sy) * m;
+                const sp = Math.hypot(vx, vy);
+                if (sp > MAXV) { const k = MAXV / sp; vx *= k; vy *= k; }
+                fVX[i] = vx; fVY[i] = vy;
             }
         }
         const H0 = tH;   // толщина до шага — по ней цвет обратно из количества
@@ -1058,12 +1116,12 @@ html.studio-on body>*:not(.studio){visibility:hidden}
             else { fH[i] = 0; fC[i] = 0; }
             // на ходу в толстой краске раскрываются новые ячейки, течение их вытягивает
             const sp = Math.abs(fVX[i]) + Math.abs(fVY[i]);
-            if (sp > .25 && hh > .35 && Math.random() < .0007 * sp) {
+            if (sp > .25 && hh > .35 && Math.random() < .0007 * Math.min(3, sp)) {
                 const x = i % w, y = (i / w) | 0;
                 if (x < w - 1 && y < h - 1) fC[i] = fC[i + 1] = fC[i + w] = fC[i + w + 1] = 1;
             }
         }
-        const D = 1.4 * dt;
+        const D = (1.4 + 3 * tv) * dt;   // наклон сильнее — края лужей размазываются шире
         const move = (i, j) => {
             const a = fH[i], b = fH[j];
             let F = D * (a * a - b * b);
@@ -1139,6 +1197,7 @@ html.studio-on body>*:not(.studio){visibility:hidden}
         }
         tilt[0] += (goal[0] - tilt[0]) * Math.min(1, dt * 3);
         tilt[1] += (goal[1] - tilt[1]) * Math.min(1, dt * 3);
+        fluidTime += dt;
         if (fH) { fluidStep(dt); fluidRender(); }
         const tl = Math.hypot(tilt[0], tilt[1]);
         // наклон видно: холст поворачивается в перспективе, краска течёт к опущенному краю
@@ -1353,8 +1412,18 @@ html.studio-on body>*:not(.studio){visibility:hidden}
     // стрелки и пробел внутри мастерской не листают галерею и пролёт
     root.addEventListener('keydown', e => e.stopPropagation());
     addEventListener('resize', () => { if (!root.hidden) layout(); });
+    // панели меняют высоту (подсказка, выбранный вид) — холст подстраивается под оставшееся место сразу
+    if (typeof ResizeObserver === 'function') {
+        new ResizeObserver(() => { if (!root.hidden) requestAnimationFrame(layout); }).observe(wrap);
+    }
 
     const btn = document.getElementById('studioOpen');
     if (btn) btn.onclick = open;
     window.__openStudio = open;  // для проверки
 })();
+
+
+
+
+
+
