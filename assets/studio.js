@@ -92,7 +92,10 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
 }
 .studio[hidden]{display:none}
 .studio .board-wrap{position:relative;grid-column:1;grid-row:2;display:grid;place-items:center;touch-action:none}
-.studio .board-wrap.zoomed{overflow:hidden;border-radius:4px}
+.studio .board-wrap.zoomed{overflow:visible;border-radius:4px}
+/* при увеличении холст не режется рамкой: он растёт поверх свободного места, а панель гаснет */
+.studio .side{transition:opacity .2s}
+.studio .board-wrap.zoomed~.side{opacity:.3}
 .studio .view{display:grid;transform-origin:50% 50%}
 .studio .view>canvas{grid-area:1/1}
 .studio canvas.stroke{box-shadow:none;pointer-events:none}
@@ -1588,6 +1591,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
     if (btn) btn.onclick = open;
     window.__openStudio = open;  // для проверки
 })();
+
 
 
 
