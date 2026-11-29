@@ -961,10 +961,10 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
     let FS = 2;   // сколько точек холста на клетку сетки: крупный холст — сетка грубее, иначе шаг течения не успевает
     let fw = 0, fh = 0, fR, fG, fB, fH, fC, tR, tG, tB, tH, tC, swX, swY, sw2X, sw2Y, hiX, hiY, hi2X, hi2Y, fVX, fVY, fA, fT1, fT2, fImg = null, fBase = null, pourLast = null;
     const fCv = document.createElement('canvas'), fctx = fCv.getContext('2d');
-    let tilt = [0, 0], tiltGoal = [0, 0], tilting = false, tiltT = 0, tiltA0 = 0, tiltUntil = 0, tiltDrag = null, fRaf = 0, fLast = 0, settleUntil = 0, fluidTime = 0;
+    let tilt = [0, 0], tiltGoal = [0, 0], tilting = false, tiltT = 0, tiltA0 = 0, tiltUntil = 0, tiltDrag = null, fRaf = 0, fLast = 0, settleUntil = 0, fluidTime = 0, fluidFrame = 0;
     function fluidEnsure() {
         // больше ~120 тысяч клеток шаг течения не успевает за кадром — на крупном холсте сетку берём грубее
-        FS = Math.max(2, Math.ceil(Math.sqrt((W * H) / 120000)));
+        FS = Math.max(2, Math.ceil(Math.sqrt((W * H) / 160000)));
         const w = Math.max(8, Math.round(W / FS)), h = Math.max(8, Math.round(H / FS));
         if (w === fw && h === fh && fH) return;
         fw = w; fh = h;
@@ -1043,6 +1043,19 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
         const t = f * (cs.length - 1), k = Math.min(cs.length - 2, Math.floor(t)), u = t - k;
         return [0, 1, 2].map(j => cs[k][j] + (cs[k + 1][j] - cs[k][j]) * u);
     };
+    // Капля «силикона» — мягкое пятнышко с плавным краем. Раньше клетки ставились блоком 2×2, и контур от них
+    // ложился по линиям решётки: прямые углы и лабиринт. Теперь поле ячеек гладкое, кайма выходит округлой.
+    function seedCell(cx, cy, rad) {
+        const r2 = rad * rad;
+        for (let yy = Math.max(0, Math.floor(cy - rad)); yy <= Math.min(fh - 1, Math.ceil(cy + rad)); yy++) {
+            for (let xx = Math.max(0, Math.floor(cx - rad)); xx <= Math.min(fw - 1, Math.ceil(cx + rad)); xx++) {
+                const dx = xx - cx, dy = yy - cy, q = 1 - (dx * dx + dy * dy) / r2;
+                if (q <= 0) continue;
+                const i = yy * fw + xx, v = q * q;
+                if (v > fC[i]) fC[i] = v;
+            }
+        }
+    }
     // налить: лужица с пологими краями; при смешивании краски ложатся градиентом поперёк струи
     function fluidPour(x, y, r) {
         fluidEnsure();
@@ -1067,8 +1080,8 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
                 fB[i] += (c[2] / 255 - fB[i]) * q2;
                 fC[i] *= h0 / tot;
                 fH[i] = Math.min(4, tot);
-                // капелька «силикона» — пятнышко в пару клеток
-                if (Math.random() < .022 * (1 - q) && xx < fw - 1 && yy < fh - 1) fC[i] = fC[i + 1] = fC[i + fw] = fC[i + fw + 1] = 1;
+                // капелька «силикона» — мягкое пятнышко
+                if (Math.random() < .022 * (1 - q)) seedCell(xx, yy, 2.4);
             }
         }
         fluidRender();
@@ -1108,7 +1121,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
         const phase = .5 + .5 * Math.sin(fluidTime * .9);
         const phase2 = .5 + .5 * Math.sin(fluidTime * 1.7 + 1.2);
         const ox = Math.round(gxv * 2), oy = Math.round(gyv * 2);
-        const MAXV = 3.0;   // клеток за кадр: больше — перенос BFECC разваливается в кашу
+        const MAXV = 2.2;   // клеток за кадр: больше — перенос BFECC разваливается в кашу и даёт ступеньки
         for (let y = 0, i = 0; y < h; y++) {
             for (let x = 0; x < w; x++, i++) {
                 // скорость по толщине здесь или чуть выше по склону — так фронт краски наползает на пустое
@@ -1150,10 +1163,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
             else { fH[i] = 0; fC[i] = 0; }
             // на ходу в толстой краске раскрываются новые ячейки, течение их вытягивает
             const sp = Math.abs(fVX[i]) + Math.abs(fVY[i]);
-            if (sp > .25 && hh > .35 && Math.random() < .0007 * Math.min(3, sp)) {
-                const x = i % w, y = (i / w) | 0;
-                if (x < w - 1 && y < h - 1) fC[i] = fC[i + 1] = fC[i + w] = fC[i + w + 1] = 1;
-            }
+            if (sp > .25 && hh > .35 && Math.random() < .0007 * Math.min(3, sp)) seedCell(i % w, (i / w) | 0, 2.2);
         }
         const D = (1.4 + 3 * tv) * dt;   // наклон сильнее — края лужей размазываются шире
         const move = (i, j) => {
@@ -1169,8 +1179,15 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
             fB[d0] += (fB[s0] - fB[d0]) * wc; fC[d0] += (fC[s0] - fC[d0]) * wc;
             fH[d0] = tot; fH[s0] = hs - F;
         };
-        for (let y = 0; y < h; y++) for (let x = 0; x < w - 1; x++) move(y * w + x, y * w + x + 1);
-        for (let y = 0; y < h - 1; y++) for (let x = 0; x < w; x++) move(y * w + x, (y + 1) * w + x);
+        // Растекание по осям чередуем с кадра на кадр: постоянный порядок «сначала вправо, потом вниз» придавал
+        // краю краски вертикально-горизонтальный уклон, который глаз читал как линии.
+        if (fluidFrame++ & 1) {
+            for (let y = 0; y < h - 1; y++) for (let x = 0; x < w; x++) move(y * w + x, (y + 1) * w + x);
+            for (let y = 0; y < h; y++) for (let x = 0; x < w - 1; x++) move(y * w + x, y * w + x + 1);
+        } else {
+            for (let y = 0; y < h; y++) for (let x = 0; x < w - 1; x++) move(y * w + x, y * w + x + 1);
+            for (let y = 0; y < h - 1; y++) for (let x = 0; x < w; x++) move(y * w + x, (y + 1) * w + x);
+        }
     }
     // Отрисовка: слой поверх снимка холста, в точках холста — значения берутся с сетки плавно, поэтому край лужи
     // ровный. Ячейка — тот же цвет, только светлее (сквозь неё просвечивает разбелённый нижний слой), с тонкой
@@ -1178,12 +1195,22 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
     function fluidRender() {
         if (!fImg) return;
         const D8 = fImg.data, w = fw, h = fh, OW = W, OH = H, inv = 1 / FS;
+        // Толщину для края слегка размываем по сетке: без этого край повторял клетки решётки и выглядел
+        // ступеньками и прямыми углами. Сглаживание по двум осям стоит копейки, а край становится живым.
+        for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+            const l = x > 0 ? fH[i - 1] : fH[i], r = x < w - 1 ? fH[i + 1] : fH[i];
+            fT1[i] = (l + 2 * fH[i] + r) * .25;
+        }
+        for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+            const u = y > 0 ? fT1[i - w] : fT1[i], d = y < h - 1 ? fT1[i + w] : fT1[i];
+            fA[i] = (u + 2 * fT1[i] + d) * .25;
+        }
         for (let y = 0, k = 0; y < OH; y++) {
             const gy = Math.min(h - 1.001, Math.max(0, (y + .5) * inv - .5)), y0 = gy | 0, fy = gy - y0;
             for (let x = 0; x < OW; x++, k += 4) {
                 const gx = Math.min(w - 1.001, Math.max(0, (x + .5) * inv - .5)), x0 = gx | 0, fx = gx - x0;
                 const i = y0 * w + x0, w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
-                const h00 = fH[i], h10 = fH[i + 1], h01 = fH[i + w], h11 = fH[i + w + 1];
+                const h00 = fA[i], h10 = fA[i + 1], h01 = fA[i + w], h11 = fA[i + w + 1];
                 const hh = h00 * w00 + h10 * w10 + h01 * w01 + h11 * w11;
                 if (hh < .03) { D8[k + 3] = 0; continue; }
                 // цвет — с весом толщины, чтобы у края не подмешивалась пустота
@@ -1193,9 +1220,10 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
                 let b = (fB[i] * a00 + fB[i + 1] * a10 + fB[i + w] * a01 + fB[i + w + 1] * a11) / sa;
                 const c = (fC[i] * a00 + fC[i + 1] * a10 + fC[i + w] * a01 + fC[i + w + 1] * a11) / sa;
                 if (c > .3) {
-                    const t0 = Math.min(1, Math.max(0, (c - .42) / .12)), t = t0 * t0 * (3 - 2 * t0);
-                    r += (1 - r) * .45 * t; g += (1 - g) * .45 * t; b += (1 - b) * .45 * t;
-                    const rim = Math.max(0, 1 - Math.abs(c - .42) / .07) * .3;
+                    const t0 = Math.min(1, Math.max(0, (c - .45) / .2)), t = t0 * t0 * (3 - 2 * t0);
+                    r += (1 - r) * .28 * t; g += (1 - g) * .28 * t; b += (1 - b) * .28 * t;
+                    // кайма шире и мягче: узкая привязывалась к клеткам и давала решётку
+                    const rim = Math.max(0, 1 - Math.abs(c - .45) / .2) * .16;
                     r *= 1 - rim; g *= 1 - rim; b *= 1 - rim;
                 }
                 const lit = 1 + Math.max(-.06, Math.min(.06, (h00 - h11) * .3));
@@ -1414,6 +1442,17 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
         }, 'image/png');
     };
 
+    // Мастерская занимает весь экран, но при щипковом масштабе страницы (телефон, планшет) видно только часть
+    // layout-вьюпорта: кнопки и холст уезжают за край. Подгоняем всю мастерскую под видимую область — сжимаем
+    // её на 1/scale и сдвигаем к её левому верхнему углу.
+    function fitViewport() {
+        const vv = window.visualViewport;
+        if (!vv || root.hidden) return;
+        root.style.transformOrigin = '0 0';
+        root.style.transform = vv.scale > 1.01
+            ? `translate(${vv.offsetLeft}px, ${vv.offsetTop}px) scale(${(1 / vv.scale).toFixed(4)})`
+            : '';
+    }
     let opener = null, sceneWas = false;
     function open() {
         opener = document.activeElement;
@@ -1427,6 +1466,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
         // страницу под мастерской прячем, когда та уже проявилась (иначе при открытии мелькнула бы пустота)
         setTimeout(() => { if (window.__studioOpen) document.documentElement.classList.add('studio-on'); }, 380);
         layout();
+        fitViewport();
         if (!particles.length && !root.dataset.used) { clearBoard(); root.dataset.used = 1; }
         requestAnimationFrame(() => root.classList.add('open'));
         $('.paint').focus({ preventScroll: true }); root.scrollTop = 0;  // панель листается: открываемся сверху, с кнопками и холстом
@@ -1439,6 +1479,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
         document.documentElement.classList.toggle('scenery-still', !!sceneWas);
         document.documentElement.classList.remove('studio-on');
         document.documentElement.style.overflow = '';
+        root.style.transform = '';
         setTimeout(() => { root.hidden = true; }, 350);
         if (opener) opener.focus();
     }
@@ -1452,7 +1493,12 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
     root.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
     // стрелки и пробел внутри мастерской не листают галерею и пролёт
     root.addEventListener('keydown', e => e.stopPropagation());
-    addEventListener('resize', () => { if (!root.hidden) layout(); });
+    addEventListener('resize', () => { if (!root.hidden) { layout(); fitViewport(); } });
+    // щипковый масштаб и панорама страницы: мастерская подстраивается под видимую область
+    if (window.visualViewport) {
+        visualViewport.addEventListener('resize', () => { if (!root.hidden) { layout(); fitViewport(); } });
+        visualViewport.addEventListener('scroll', fitViewport);
+    }
     // панели меняют высоту (подсказка, выбранный вид) — холст подстраивается под оставшееся место сразу
     if (typeof ResizeObserver === 'function') {
         new ResizeObserver(() => { if (!root.hidden) requestAnimationFrame(layout); }).observe(wrap);
@@ -1462,6 +1508,8 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
     if (btn) btn.onclick = open;
     window.__openStudio = open;  // для проверки
 })();
+
+
 
 
 
