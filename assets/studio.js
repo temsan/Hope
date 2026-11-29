@@ -979,12 +979,12 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
     // рассыпаны капельки (как силикон в заливке): течение вытягивает их в ячейки, сквозь которые проступает
     // нижний тон, с тёмной каймой по краю. Слой ложится поверх того, что уже было на холсте.
     let FS = 2;   // сколько точек холста на клетку сетки: крупный холст — сетка грубее, иначе шаг течения не успевает
-    let fw = 0, fh = 0, fR, fG, fB, fH, fC, fE, tR, tG, tB, tH, tC, swX, swY, sw2X, sw2Y, hiX, hiY, hi2X, hi2Y, fVX, fVY, fA, fT1, fT2, fImg = null, fBase = null, pourLast = null;
+    let fw = 0, fh = 0, fR, fG, fB, fH, fC, tR, tG, tB, tH, tC, swX, swY, sw2X, sw2Y, hiX, hiY, hi2X, hi2Y, fVX, fVY, fA, fT1, fT2, fImg = null, fBase = null, pourLast = null;
     const fCv = document.createElement('canvas'), fctx = fCv.getContext('2d');
     let tilt = [0, 0], tiltGoal = [0, 0], tilting = false, tiltT = 0, tiltA0 = 0, tiltUntil = 0, tiltDrag = null, fRaf = 0, fLast = 0, settleUntil = 0, fluidTime = 0, fluidFrame = 0;
     // границы краски на сетке и прошлый прямоугольник отрисовки (в точках холста)
     let fBX0 = 1, fBX1 = -1, fBY0 = 1, fBY1 = -1, rPX0 = 0, rPY0 = 0, rPX1 = 0, rPY1 = 0;
-    let stepAcc = 0, stepCost = 8, boundsDirty = true, eLevel = 0;   // время шага, его стоимость и «границы краски устарели»
+    let stepAcc = 0, stepCost = 8, boundsDirty = true;   // время шага, его стоимость и «границы краски устарели»
     function fluidEnsure() {
         // больше ~120 тысяч клеток шаг течения не успевает за кадром — на крупном холсте сетку берём грубее
         FS = Math.max(2, Math.ceil(Math.sqrt((W * H) / 70000)));
@@ -992,8 +992,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
         if (w === fw && h === fh && fH) return;
         fw = w; fh = h;
         const n = w * h, A = () => new Float32Array(n);
-        fR = A(); fG = A(); fB = A(); fH = A(); fC = A(); fE = A(); tR = A(); tG = A(); tB = A(); tH = A(); tC = A();
-        eLevel = 0;
+        fR = A(); fG = A(); fB = A(); fH = A(); fC = A(); tR = A(); tG = A(); tB = A(); tH = A(); tC = A();
         swX = A(); swY = A(); sw2X = A(); sw2Y = A();
         hiX = A(); hiY = A(); hi2X = A(); hi2Y = A();
         fVX = A(); fVY = A(); fA = A(); fT1 = A(); fT2 = A();
@@ -1081,34 +1080,11 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
             }
         }
     }
-    // Локальное растекание мазка: несколько проходов сглаживания в пятне вокруг капли — краска расходится на
-    // месте и не трогает остальной холст.
-    function spreadAt(cx, cy, rad, k, iters) {
-        const R = Math.max(1, Math.ceil(rad));
-        for (let it = 0; it < iters; it++) {
-            for (let y = Math.max(0, Math.floor(cy - R)); y <= Math.min(fh - 1, Math.ceil(cy + R)); y++) {
-                for (let x = Math.max(0, Math.floor(cx - R)); x <= Math.min(fw - 1, Math.ceil(cx + R)); x++) {
-                    const dx = x - cx, dy = y - cy, q = (dx * dx + dy * dy) / (R * R);
-                    if (q > 1) continue;
-                    const i = y * fw + x;
-                    const xl = x > 0 ? i - 1 : i, xr = x < fw - 1 ? i + 1 : i;
-                    const yu = y > 0 ? i - fw : i, yd = y < fh - 1 ? i + fw : i;
-                    const hn = (fH[xl] + fH[xr] + fH[yu] + fH[yd]) * .25, w = k * (1 - q * .5);
-                    if (hn > .005) {
-                        fR[i] += ((fR[xl] + fR[xr] + fR[yu] + fR[yd]) * .25 - fR[i]) * w;
-                        fG[i] += ((fG[xl] + fG[xr] + fG[yu] + fG[yd]) * .25 - fG[i]) * w;
-                        fB[i] += ((fB[xl] + fB[xr] + fB[yu] + fB[yd]) * .25 - fB[i]) * w;
-                    }
-                    fH[i] += (hn - fH[i]) * w;
-                }
-            }
-        }
-    }
     // налить: лужица с пологими краями; при смешивании краски ложатся градиентом поперёк струи
     function fluidPour(x, y, r) {
         fluidEnsure();
         if (!fBase) fluidBase();
-        const gx = x / FS, gy = y / FS, gr = Math.max(2, r * 2.4 / FS), cs = colors.map(hex);
+        const gx = x / FS, gy = y / FS, gr = Math.max(2, r * 1.3 / FS), cs = colors.map(hex);
         let nx = 0, ny = 1;
         if (pourLast) {
             const dx = x - pourLast[0], dy = y - pourLast[1], l = Math.hypot(dx, dy);
@@ -1119,7 +1095,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
             for (let xx = Math.max(0, Math.floor(gx - gr)); xx <= Math.min(fw - 1, Math.ceil(gx + gr)); xx++) {
                 const dx = xx - gx, dy = yy - gy, q = (dx * dx + dy * dy) / (gr * gr);
                 if (q > 1) continue;
-                const i = yy * fw + xx, add = .55 * (1 - q) ** 1.1, h0 = fH[i], tot = h0 + add;
+                const i = yy * fw + xx, add = .6 * (1 - q) ** 1.5, h0 = fH[i], tot = h0 + add;
                 const c = gradColor(cs, Math.min(1, Math.max(0, .5 + (dx * nx + dy * ny) / (2 * gr))));
                 // доливка ложится слоем сверху: новый цвет почти целиком закрывает прежний, как в заливке
                 const q2 = Math.min(1, add / (h0 * .25 + add));
@@ -1130,12 +1106,8 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
                 fH[i] = Math.min(4, tot);
                 // капелька «силикона» — мягкое пятнышко
                 if (Math.random() < .022 * (1 - q)) seedCell(xx, yy, 2.4);
-                // мазок добавляет локальную энергию: вокруг него краска закрутится и разойдётся, дальше — нет
-                fE[i] = Math.min(2.6, fE[i] + (1 - q) * 2.0);
             }
         }
-        spreadAt(gx, gy, gr * 3.4, .5, 10);
-        eLevel = Math.max(eLevel, 1);
         boundsDirty = true;
         fluidRender();
         fluidWake(1.6);
@@ -1184,14 +1156,14 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
     // размывает: слои цвета и ячейки остаются чёткими. Потом растекание: толстое отдаёт соседям, тонкое стоит.
     function fluidStep(dt) {
         const w = fw, h = fh, n = w * h, gxv = tilt[0], gyv = tilt[1], spd = 44 * dt;
-        // Наклон задаёт уклон и вихри по всему холсту; мазок добавляет локальную «энергию» — она затухает и
-        // крутит краску только вокруг себя. Так свежая капля расходится на месте, а не тянет всю картину.
+        // Наклон задаёт не только уклон, но и злость вихрей: на ровном холсте краска почти стоит,
+        // при наклоне её рвёт на жгуты и закручивает — как акрил по воде.
         const tv = Math.min(1.6, Math.hypot(gxv, gyv));
+        const swLo = 50 * tv * dt, swHi = 40 * tv * dt;   // без наклона вихрей нет: ровная доска не течёт
         const phase = .5 + .5 * Math.sin(fluidTime * .9);
         const phase2 = .5 + .5 * Math.sin(fluidTime * 1.7 + 1.2);
         const ox = Math.round(gxv * 2), oy = Math.round(gyv * 2);
         const MAXV = Math.min(4.5, 144 * dt);   // клеток за шаг: предел по скорости, чтобы перенос не разваливался
-        const decay = Math.exp(-dt * 1.0);      // затухание энергии мазка, секунды
         for (let y = 0, i = 0; y < h; y++) {
             for (let x = 0; x < w; x++, i++) {
                 // скорость по толщине здесь или чуть выше по склону — так фронт краски наползает на пустое
@@ -1200,17 +1172,9 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
                 const t = Math.max(fH[i], hu), m = Math.min(2.2, .6 + t * 1.4);
                 if (m < .002) { fVX[i] = fVY[i] = 0; continue; }
                 // крупные вихри ведут поток, мелкие рвут его на жгуты; два поля на масштаб «дышат» во времени
-                const lo = (50 * tv + 70 * fE[i]) * dt, hi = (40 * tv + 55 * fE[i]) * dt;
-                const sx = (swX[i] + (sw2X[i] - swX[i]) * phase) * lo + (hiX[i] + (hi2X[i] - hiX[i]) * phase2) * hi;
-                const sy = (swY[i] + (sw2Y[i] - swY[i]) * phase) * lo + (hiY[i] + (hi2Y[i] - hiY[i]) * phase2) * hi;
-                // от мазка краска расходится в стороны: тянем её по спаду энергии от середины капли
-                let egx = 0, egy = 0;
-                if (fE[i] > .02) {
-                    const xl = x > 0 ? i - 1 : i, xr = x < w - 1 ? i + 1 : i;
-                    const yu = y > 0 ? i - w : i, yd = y < h - 1 ? i + w : i;
-                    egx = (fE[xr] - fE[xl]) * 9 * dt; egy = (fE[yd] - fE[yu]) * 9 * dt;
-                }
-                let vx = (gxv * spd + sx - egx) * m, vy = (gyv * spd + sy - egy) * m;
+                const sx = (swX[i] + (sw2X[i] - swX[i]) * phase) * swLo + (hiX[i] + (hi2X[i] - hiX[i]) * phase2) * swHi;
+                const sy = (swY[i] + (sw2Y[i] - swY[i]) * phase) * swLo + (hiY[i] + (hi2Y[i] - hiY[i]) * phase2) * swHi;
+                let vx = (gxv * spd + sx) * m, vy = (gyv * spd + sy) * m;
                 const sp = Math.hypot(vx, vy);
                 if (sp > MAXV) { const k = MAXV / sp; vx *= k; vy *= k; }
                 fVX[i] = vx; fVY[i] = vy;
@@ -1219,8 +1183,8 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
         const H0 = tH;   // толщина до шага — по ней цвет обратно из количества
         H0.set(fH);
         const fields = [fR, fG, fB, fC];
-        // Перенос с поправкой ошибки (BFECC) для цвета: он держит край краски чётким и не мылит слои —
-        // именно так растекание выглядело реалистично. Дорого, поэтому сетка ниже и шаг адаптивный.
+        // Цвет — одним проходом: четыре канала через BFECC стоили больше, чем давали (течение всё равно мешает
+        // краски). Толщина — с поправкой ошибки: по ней виден край, ему нужна чёткость.
         const bf = (F, out) => {
             fluidAdvect(F, fT1, 1, null);
             fluidAdvect(fT1, fT2, -1, null);
@@ -1231,11 +1195,11 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
         for (let c = 0; c < 4; c++) {
             const F = fields[c];
             for (let i = 0; i < n; i++) fA[i] = F[i] * H0[i];
-            bf(fA, outs[c]);
+            fluidAdvectPlain(fA, outs[c]);
         }
         bf(H0, fH);
         // Заодно запоминаем, где краска есть: отрисовывать весь холст каждый кадр незачем — только этот кусок.
-        let bx0 = w, bx1 = -1, by0 = h, by1 = -1, eSum = 0;
+        let bx0 = w, bx1 = -1, by0 = h, by1 = -1;
         for (let y = 0, i = 0; y < h; y++) {
             for (let x = 0; x < w; x++, i++) {
                 const hh = fH[i], film = Math.min(H0[i], .13);
@@ -1244,14 +1208,11 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
                 else if (hh > 1e-4) { fR[i] = tR[i] / hh; fG[i] = tG[i] / hh; fB[i] = tB[i] / hh; fC[i] = Math.min(1, tC[i] / hh); }
                 else { fH[i] = 0; fC[i] = 0; }
                 if (fH[i] > .02) { if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; }
-                // энергия мазка затухает; пока она есть, шаг течения продолжается
-                if (fE[i] > 0) { fE[i] *= decay; if (fE[i] < .01) fE[i] = 0; else eSum += fE[i]; }
                 // на ходу в толстой краске раскрываются новые ячейки, течение их вытягивает
                 const sp = Math.abs(fVX[i]) + Math.abs(fVY[i]);
                 if (sp > .25 && hh > .35 && Math.random() < .0007 * Math.min(3, sp)) seedCell(x, y, 2.2);
             }
         }
-        eLevel = eSum;
         fBX0 = bx0; fBX1 = bx1; fBY0 = by0; fBY1 = by1;
         boundsDirty = false;
         const D = 3 * tv * dt;   // растекание тоже только от наклона
@@ -1337,9 +1298,9 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
                 const c = (fC[i] * a00 + fC[i + 1] * a10 + fC[i + w] * a01 + fC[i + w + 1] * a11) / sa;
                 if (c > .3) {
                     const t0 = Math.min(1, Math.max(0, (c - .45) / .2)), t = t0 * t0 * (3 - 2 * t0);
-                    r += (1 - r) * .1 * t; g += (1 - g) * .1 * t; b += (1 - b) * .1 * t;
+                    r += (1 - r) * .28 * t; g += (1 - g) * .28 * t; b += (1 - b) * .28 * t;
                     // кайма шире и мягче: узкая привязывалась к клеткам и давала решётку
-                    const rim = Math.max(0, 1 - Math.abs(c - .45) / .22) * .06;
+                    const rim = Math.max(0, 1 - Math.abs(c - .45) / .2) * .16;
                     r *= 1 - rim; g *= 1 - rim; b *= 1 - rim;
                 }
                 const lit = 1 + Math.max(-.06, Math.min(.06, (h00 - h11) * .3));
@@ -1390,7 +1351,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
         const tv = Math.hypot(tilt[0], tilt[1]);
         // Краска течёт только когда холст наклонён: ровная доска ничего не размазывает. Иначе любой мазок в
         // одной точке тянул за собой всю картину — течение-то считается по всему холсту.
-        if ((tv > .012 || eLevel > .01) && stepAcc >= stride) {
+        if (tv > .012 && stepAcc >= stride) {
             const sdt = Math.min(.04, stepAcc);
             stepAcc = 0;
             fluidTime += sdt;
@@ -1406,7 +1367,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
         cv.style.transform = sv.style.transform = tl > .01 ?
             `perspective(1400px) rotateX(${(-tilt[1] * 9).toFixed(2)}deg) rotateY(${(tilt[0] * 9).toFixed(2)}deg)` : '';
         const pulling = tiltDrag || tiltGoal[0] || tiltGoal[1];
-        if (mode === 'fluid' && (tilting || now < tiltUntil || now < settleUntil || tl > .01 || pulling || eLevel > .01)) fRaf = requestAnimationFrame(fluidTick);
+        if (mode === 'fluid' && (tilting || now < tiltUntil || now < settleUntil || tl > .01 || pulling)) fRaf = requestAnimationFrame(fluidTick);
         else {
             fRaf = 0;
             cv.style.transform = sv.style.transform = '';
@@ -1654,21 +1615,6 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
     if (btn) btn.onclick = open;
     window.__openStudio = open;  // для проверки
 })();
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 
