@@ -58,8 +58,9 @@
     let material = 'dark', medium = 'acrylic';
 
     const css = `
-.studio{position:fixed;inset:0;z-index:5000;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr);
-  gap:.4rem clamp(1rem,3vw,3rem);padding:clamp(.7rem,2vw,1.6rem);height:100vh;height:100dvh;overflow:hidden;align-items:stretch;
+.studio{position:fixed;inset:0;z-index:5000;display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto;
+  justify-content:center;align-content:center;gap:.6rem clamp(1rem,3vw,3rem);padding:clamp(.7rem,2vw,1.6rem);
+  height:100vh;height:100dvh;overflow:hidden;
   touch-action:none;overscroll-behavior:none;
   background:radial-gradient(ellipse at 50% 45%,#16131a 0%,#050608 75%);
   color:#efe7d8;font-family:Manrope,sans-serif;opacity:0;transition:opacity .35s}
@@ -90,8 +91,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
   .studio .play:hover{background:#d6b775;border-color:#d6b775}
 }
 .studio[hidden]{display:none}
-.studio .board-wrap{position:relative;grid-column:1;grid-row:2;display:grid;place-items:center;min-width:0;min-height:0;
-  width:100%;height:100%;touch-action:none}
+.studio .board-wrap{position:relative;grid-column:1;grid-row:2;display:grid;place-items:center;touch-action:none}
 .studio .board-wrap.zoomed{overflow:hidden;border-radius:4px}
 .studio .view{display:grid;transform-origin:50% 50%}
 .studio .view>canvas{grid-area:1/1}
@@ -99,7 +99,16 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
 .studio canvas{display:block;border-radius:4px;box-shadow:0 30px 80px #000c,0 0 0 1px #efe7d814;touch-action:none;cursor:crosshair;
   will-change:transform}
 .studio .side{grid-column:2;grid-row:2;display:grid;gap:1.1rem;justify-items:start;align-self:center;align-content:center;
-  width:clamp(16.5rem,24vw,18.5rem);max-height:100%;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+  width:clamp(16.5rem,24vw,18.5rem);max-height:100%;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;
+  padding-inline:.35rem}
+/* Панель под холстом: режим ставит скрипт по фактическому месту, а не по ширине окна — иначе на низком окне
+   кнопки уезжали за край, а рядом с холстом оставалась пустота. */
+.studio[data-layout=tall]{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto;justify-items:center}
+.studio[data-layout=tall] .board-wrap{grid-column:1;grid-row:2}
+.studio[data-layout=tall] .side{grid-column:1;grid-row:3;width:auto;max-width:100%;max-height:none;overflow:visible;
+  align-self:start;align-content:start;justify-items:center;text-align:center;gap:.5rem;padding-inline:.6rem}
+.studio[data-layout=tall] h2,.studio[data-layout=tall] .side p,.studio[data-layout=tall] .mat-name{display:none}
+.studio[data-layout=tall] .paints{max-width:15rem}
 .studio h2{margin:0;font:400 clamp(1.8rem,3.4vw,2.8rem)/.9 Spectral,serif;letter-spacing:-.04em}
 .studio h2 em{color:#d6b775}
 .studio p{margin:0;color:#efe7d89e;font-size:.82rem;line-height:1.6}
@@ -120,7 +129,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
 .studio .med svg .wash{opacity:.45}
 .studio .med[aria-pressed=true]{background:#efe7d8;color:#050608}
 .studio .mat-name{font-size:.72rem;color:#efe7d8b3;letter-spacing:.04em}
-.studio .paints{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:.45rem;width:100%;max-width:18.5rem;justify-self:center}
+.studio .paints{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:.45rem;width:100%;max-width:min(18.5rem,100%);justify-self:center}
 .studio .paint{width:100%;height:auto;aspect-ratio:1;border-radius:46% 54% 50% 50%/55% 45% 55% 45%;border:0;cursor:pointer;padding:0;
   box-shadow:inset -4px -5px 8px #0006,inset 3px 3px 6px #fff4;transition:transform .15s}
 .studio .paint[aria-pressed=true]{transform:scale(1.18);outline:2px solid #efe7d8;outline-offset:3px}
@@ -138,9 +147,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
 .studio .size[aria-pressed=true]{border-color:#efe7d8}
 .studio .close{position:absolute;top:1rem;right:1.2rem;background:none;border:0;color:#efe7d8b0;font-size:1.6rem;cursor:pointer;line-height:1}
 @media (max-width:760px){
-  .studio{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;align-content:stretch;gap:.45rem;
-    padding:max(.5rem,env(safe-area-inset-top)) 0 max(.5rem,env(safe-area-inset-bottom))}
-  .studio .board-wrap{grid-column:1;grid-row:2;width:100%}
+  .studio{padding:max(.5rem,env(safe-area-inset-top)) 0 max(.5rem,env(safe-area-inset-bottom))}
   /* вращающиеся углы холста уходят под панели, а не поверх них; справа от кнопок — место крестику */
   .studio .side,.studio .toolbar{position:relative;z-index:1}
   .studio .toolbar{padding-right:2rem}
@@ -149,22 +156,15 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
   .studio .mode{padding:0;width:2.35rem;justify-content:center}
   .studio .mode .lbl,.studio .instant .lbl{display:none}
   .studio .instant{width:2.5rem;padding:0}
-  /* панель прижата к низу и не растягивает окно: холст забирает всё, что осталось между ней и кнопками */
-  .studio .side{grid-column:1;grid-row:3;width:auto;max-height:none;overflow:visible;align-self:end;align-content:end;
-    justify-items:center;text-align:center;gap:.5rem;padding-inline:.6rem}
   .studio .mats{justify-items:center;gap:.4rem}
-  .studio .mats-row,.studio .media-row,.studio .shapes-row{flex-wrap:nowrap}
+  .studio .mats-row,.studio .media-row,.studio .shapes-row{flex-wrap:wrap;justify-content:center}
   .studio .paints{gap:.4rem}
-  .studio .row2{flex-wrap:nowrap;justify-content:center}
-  .studio h2,.studio .side p,.studio .mat-name{display:none}
+  .studio .row2{flex-wrap:wrap;justify-content:center}
 }
-/* низкое окно (телефон боком, ноутбук с узкой высотой): панель сбоку и компактнее — холсту остаётся высота */
-@media (max-height:620px) and (orientation:landscape){
-  .studio{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr);gap:.3rem clamp(.6rem,2vw,1.6rem);padding:.5rem .6rem}
-  .studio .toolbar{grid-column:1/-1;padding-right:1.6rem}
-  .studio .board-wrap{grid-column:1;grid-row:2;width:100%}
-  .studio .side{grid-column:2;grid-row:2;width:clamp(11rem,26vw,15rem);max-height:100%;overflow-y:auto;align-self:center;
-    align-content:center;justify-items:start;text-align:left;gap:.45rem;padding-inline:0}
+/* низкое окно: те же правила compact, что и на узком экране — панель остаётся сбоку, но мельче */
+@media (max-height:620px){
+  .studio{padding:.5rem .6rem;gap:.3rem clamp(.6rem,2vw,1.6rem)}
+  .studio .toolbar{padding-right:1.6rem}
   .studio h2,.studio .side p,.studio .mat-name{display:none}
   .studio .tool{height:2.1rem;min-width:2.1rem}
   .studio .play{width:2.4rem;height:2.4rem}
@@ -174,11 +174,9 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
   .studio .row2{flex-wrap:wrap;gap:.35rem}
   .studio .mixbar{width:3.6rem}
   .studio .mats{gap:.3rem}
-  .studio .shape,.studio .mat{width:1.9rem;height:1.9rem}
-  .studio .med{width:2rem;height:2rem}
-  .studio .size,.studio .mixbtn{width:2rem;height:2rem}
   .studio .shape,.studio .mat{width:2rem;height:2rem}
   .studio .med{width:2.2rem;height:2.2rem}
+  .studio .size,.studio .mixbtn{width:2rem;height:2rem}
 }
 @media (max-width:360px){
   .studio .tools{gap:.25rem}
@@ -284,13 +282,31 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
     const copyCv = src => { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; c.getContext('2d').drawImage(src, 0, 0); return c; };
     const rnd = (a, b) => a + (b - a) * Math.random();
     function layout() {
-        // Холст занимает всю площадь, что оставили панели: меряем саму обёртку, а не доли окна, — иначе на
-        // низком окне холст вылезал за экран и панели уезжали вниз под прокрутку.
+        // Считаем от фактического места в окне: панель сбоку — только если по ширине и высоте она там живёт,
+        // иначе встаёт под холстом. Холст забирает всё, что осталось, и обёртка ровно по нему — без пустоты.
         const ar = SHAPES[shape].ar;
-        const bw = wrap.clientWidth, bh = wrap.clientHeight;
-        if (!bw || !bh) return;
-        const maxW = Math.max(40, bw - 8), maxH = Math.max(40, bh - 8);
+        const cs = getComputedStyle(root);
+        const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+        const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+        const gapX = parseFloat(cs.columnGap) || 0, gapY = parseFloat(cs.rowGap) || 0;
+        const cw = root.clientWidth - padX, ch = root.clientHeight - padY;
+        if (cw <= 0 || ch <= 0) return;
+        const sideProxy = Math.min(296, Math.max(230, root.clientWidth * .24));
+        const tbH = $('.toolbar').offsetHeight;
+        const sd = $('.side');
+        const sdW = sd.offsetWidth || sideProxy, sdH = sd.offsetHeight || 300;
+        // Что даст больший холст — панель сбоку или панель снизу? Считаем оба варианта и берём лучший.
+        const hWide = Math.min(ch - tbH - gapY, (cw - sdW - gapX) / ar);
+        const hTall = Math.min(ch - tbH - gapY - sdH - gapY, cw / ar);
+        const prevMode = root.dataset.layout || 'wide';
+        let wide = prevMode === 'wide' ? hWide >= hTall * .85 : hWide > hTall * 1.15;
+        root.dataset.layout = wide ? 'wide' : 'tall';
+        const availW = wide ? cw - sdW - gapX : cw;
+        const availH = wide ? ch - tbH - gapY : ch - tbH - gapY - sdH - gapY;
+        const maxW = Math.max(80, availW - 8), maxH = Math.max(80, availH - 8);
         const h = Math.min(maxH, maxW / ar), w = h * ar;
+        wrap.style.width = Math.round(w) + 'px';
+        wrap.style.height = Math.round(h) + 'px';
         root.dataset.shape = shape;
         const nd = Math.min(2, devicePixelRatio || 1);
         if (Math.round(w) === W && Math.round(h) === H && nd === d) return;
@@ -962,9 +978,12 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
     let fw = 0, fh = 0, fR, fG, fB, fH, fC, tR, tG, tB, tH, tC, swX, swY, sw2X, sw2Y, hiX, hiY, hi2X, hi2Y, fVX, fVY, fA, fT1, fT2, fImg = null, fBase = null, pourLast = null;
     const fCv = document.createElement('canvas'), fctx = fCv.getContext('2d');
     let tilt = [0, 0], tiltGoal = [0, 0], tilting = false, tiltT = 0, tiltA0 = 0, tiltUntil = 0, tiltDrag = null, fRaf = 0, fLast = 0, settleUntil = 0, fluidTime = 0, fluidFrame = 0;
+    // границы краски на сетке и прошлый прямоугольник отрисовки (в точках холста)
+    let fBX0 = 1, fBX1 = -1, fBY0 = 1, fBY1 = -1, rPX0 = 0, rPY0 = 0, rPX1 = 0, rPY1 = 0;
+    let stepAcc = 0, stepCost = 8;   // накопитель времени шага и его скользящая стоимость, мс
     function fluidEnsure() {
         // больше ~120 тысяч клеток шаг течения не успевает за кадром — на крупном холсте сетку берём грубее
-        FS = Math.max(2, Math.ceil(Math.sqrt((W * H) / 160000)));
+        FS = Math.max(2, Math.ceil(Math.sqrt((W * H) / 70000)));
         const w = Math.max(8, Math.round(W / FS)), h = Math.max(8, Math.round(H / FS));
         if (w === fw && h === fh && fH) return;
         fw = w; fh = h;
@@ -1087,6 +1106,23 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
         fluidRender();
         fluidWake(1.6);
     }
+    // Быстрый перенос без ограничителя: для цвета (lim не нужен) — без четырёх проверок и min/max на клетку.
+    function fluidAdvectPlain(F, out, sign = 1) {
+        const w = fw, h = fh;
+        for (let y = 0, i = 0; y < h; y++) {
+            for (let x = 0; x < w; x++, i++) {
+                const vx = fVX[i], vy = fVY[i];
+                if (vx === 0 && vy === 0) { out[i] = F[i]; continue; }
+                const sx = x - sign * vx, sy = y - sign * vy, x0 = Math.floor(sx), y0 = Math.floor(sy), fx = sx - x0, fy = sy - y0;
+                const in0 = x0 >= 0 && x0 < w, in1 = x0 >= -1 && x0 + 1 < w;
+                const r0 = y0 >= 0 && y0 < h, r1 = y0 >= -1 && y0 + 1 < h;
+                const j = y0 * w + x0;
+                const a00 = in0 && r0 ? F[j] : 0, a10 = in1 && r0 ? F[j + 1] : 0;
+                const a01 = in0 && r1 ? F[j + w] : 0, a11 = in1 && r1 ? F[j + w + 1] : 0;
+                out[i] = (a00 * (1 - fx) + a10 * fx) * (1 - fy) + (a01 * (1 - fx) + a11 * fx) * fy;
+            }
+        }
+    }
     // Перенос поля F по скорости (fVX, fVY в клетках за шаг): значение берём там, откуда течёт (назад по скорости).
     // sign = -1 — перенос обратно. lim — поле, по соседям которого ограничиваем результат (без выбросов).
     function fluidAdvect(F, out, sign, lim) {
@@ -1121,7 +1157,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
         const phase = .5 + .5 * Math.sin(fluidTime * .9);
         const phase2 = .5 + .5 * Math.sin(fluidTime * 1.7 + 1.2);
         const ox = Math.round(gxv * 2), oy = Math.round(gyv * 2);
-        const MAXV = 2.4;   // клеток за кадр: больше — перенос BFECC разваливается в кашу и даёт ступеньки
+        const MAXV = Math.min(4.5, 144 * dt);   // клеток за шаг: предел по скорости, чтобы перенос не разваливался
         for (let y = 0, i = 0; y < h; y++) {
             for (let x = 0; x < w; x++, i++) {
                 // скорость по толщине здесь или чуть выше по склону — так фронт краски наползает на пустое
@@ -1141,7 +1177,8 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
         const H0 = tH;   // толщина до шага — по ней цвет обратно из количества
         H0.set(fH);
         const fields = [fR, fG, fB, fC];
-        // количество краски каждого канала и толщина: BFECC
+        // Цвет — одним проходом: четыре канала через BFECC стоили больше, чем давали (течение всё равно мешает
+        // краски). Толщина — с поправкой ошибки: по ней виден край, ему нужна чёткость.
         const bf = (F, out) => {
             fluidAdvect(F, fT1, 1, null);
             fluidAdvect(fT1, fT2, -1, null);
@@ -1152,19 +1189,25 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
         for (let c = 0; c < 4; c++) {
             const F = fields[c];
             for (let i = 0; i < n; i++) fA[i] = F[i] * H0[i];
-            bf(fA, outs[c]);
+            fluidAdvectPlain(fA, outs[c]);
         }
         bf(H0, fH);
-        for (let i = 0; i < n; i++) {
-            const hh = fH[i], film = Math.min(H0[i], .13);
-            // краска, утёкшая дальше, оставляет за собой тонкую плёнку своего цвета
-            if (hh < film) fH[i] = film;
-            else if (hh > 1e-4) { fR[i] = tR[i] / hh; fG[i] = tG[i] / hh; fB[i] = tB[i] / hh; fC[i] = Math.min(1, tC[i] / hh); }
-            else { fH[i] = 0; fC[i] = 0; }
-            // на ходу в толстой краске раскрываются новые ячейки, течение их вытягивает
-            const sp = Math.abs(fVX[i]) + Math.abs(fVY[i]);
-            if (sp > .25 && hh > .35 && Math.random() < .0007 * Math.min(3, sp)) seedCell(i % w, (i / w) | 0, 2.2);
+        // Заодно запоминаем, где краска есть: отрисовывать весь холст каждый кадр незачем — только этот кусок.
+        let bx0 = w, bx1 = -1, by0 = h, by1 = -1;
+        for (let y = 0, i = 0; y < h; y++) {
+            for (let x = 0; x < w; x++, i++) {
+                const hh = fH[i], film = Math.min(H0[i], .13);
+                // краска, утёкшая дальше, оставляет за собой тонкую плёнку своего цвета
+                if (hh < film) fH[i] = film;
+                else if (hh > 1e-4) { fR[i] = tR[i] / hh; fG[i] = tG[i] / hh; fB[i] = tB[i] / hh; fC[i] = Math.min(1, tC[i] / hh); }
+                else { fH[i] = 0; fC[i] = 0; }
+                if (fH[i] > .02) { if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; }
+                // на ходу в толстой краске раскрываются новые ячейки, течение их вытягивает
+                const sp = Math.abs(fVX[i]) + Math.abs(fVY[i]);
+                if (sp > .25 && hh > .35 && Math.random() < .0007 * Math.min(3, sp)) seedCell(x, y, 2.2);
+            }
         }
+        fBX0 = bx0; fBX1 = bx1; fBY0 = by0; fBY1 = by1;
         const D = (1.4 + 3 * tv) * dt;   // наклон сильнее — края лужей размазываются шире
         const move = (i, j) => {
             const a = fH[i], b = fH[j];
@@ -1205,9 +1248,26 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
             const u = y > 0 ? fT1[i - w] : fT1[i], d = y < h - 1 ? fT1[i + w] : fT1[i];
             fA[i] = (u + 2 * fT1[i] + d) * .25;
         }
-        for (let y = 0, k = 0; y < OH; y++) {
+        // Краска занимает часть холста — считаем и грузим только её прямоугольник, а не весь холст.
+        let px0 = 0, py0 = 0, px1 = 0, py1 = 0;
+        if (fBX1 >= 0) {
+            px0 = Math.max(0, (fBX0 - 2) * FS); px1 = Math.min(OW, (fBX1 + 3) * FS);
+            py0 = Math.max(0, (fBY0 - 2) * FS); py1 = Math.min(OH, (fBY1 + 3) * FS);
+        }
+        // Там, где в прошлом кадре краска была, а теперь её нет, гасим прозрачность.
+        if (rPX1 > rPX0) {
+            for (let y = rPY0; y < rPY1; y++) {
+                const row = y * OW;
+                const l = Math.min(rPX1, px0), r = Math.max(rPX0, px1);
+                for (let x = rPX0; x < l; x++) D8[(row + x) * 4 + 3] = 0;
+                for (let x = r; x < rPX1; x++) D8[(row + x) * 4 + 3] = 0;
+                if (y < py0 || y >= py1) for (let x = l; x < r; x++) D8[(row + x) * 4 + 3] = 0;
+            }
+        }
+        for (let y = py0; y < py1; y++) {
             const gy = Math.min(h - 1.001, Math.max(0, (y + .5) * inv - .5)), y0 = gy | 0, fy = gy - y0;
-            for (let x = 0; x < OW; x++, k += 4) {
+            let k = (y * OW + px0) * 4;
+            for (let x = px0; x < px1; x++, k += 4) {
                 const gx = Math.min(w - 1.001, Math.max(0, (x + .5) * inv - .5)), x0 = gx | 0, fx = gx - x0;
                 const i = y0 * w + x0, w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
                 const h00 = fA[i], h10 = fA[i + 1], h01 = fA[i + w], h11 = fA[i + w + 1];
@@ -1233,15 +1293,22 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
                 D8[k + 3] = e * e * (3 - 2 * e) * 255;
             }
         }
-        fctx.putImageData(fImg, 0, 0);
-        ctx.save();
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.globalCompositeOperation = 'source-over';
-        if (fBase) ctx.drawImage(fBase, 0, 0);
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(fCv, 0, 0, cv.width, cv.height);
-        ctx.restore();
+        // грузим на холст только объединённый прямоугольник: он покрывает и новую краску, и место, где она ушла
+        const ux0 = rPX1 > rPX0 ? Math.min(px0, rPX0) : px0, uy0 = rPY1 > rPY0 ? Math.min(py0, rPY0) : py0;
+        const ux1 = rPX1 > rPX0 ? Math.max(px1, rPX1) : px1, uy1 = rPY1 > rPY0 ? Math.max(py1, rPY1) : py1;
+        if (ux1 > ux0 && uy1 > uy0) {
+            fctx.putImageData(fImg, 0, 0, ux0, uy0, ux1 - ux0, uy1 - uy0);
+            const d = cv.width / OW, uw = (ux1 - ux0) * d, uh = (uy1 - uy0) * d;
+            ctx.save();
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.globalCompositeOperation = 'source-over';
+            if (fBase) ctx.drawImage(fBase, ux0 * d, uy0 * d, uw, uh, ux0 * d, uy0 * d, uw, uh);
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(fCv, ux0, uy0, ux1 - ux0, uy1 - uy0, ux0 * d, uy0 * d, uw, uh);
+            ctx.restore();
+        }
+        rPX0 = px0; rPY0 = py0; rPX1 = px1; rPY1 = py1;
     }
     function fluidWake(sec) {
         settleUntil = Math.max(settleUntil, performance.now() + sec * 1000);
@@ -1260,8 +1327,21 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
         // холст догоняет наклон быстро (~0,1 с): размазывание идёт за указателем, а не спустя полсекунды
         tilt[0] += (goal[0] - tilt[0]) * Math.min(1, dt * 24);
         tilt[1] += (goal[1] - tilt[1]) * Math.min(1, dt * 24);
-        fluidTime += dt;
-        if (fH) { fluidStep(dt); fluidRender(); }
+        // Шаг течения тяжёлый (миллисекунды на кадр). На медленной машине считаем его через кадр: движение
+        // остаётся плавным, а процессор не забирается целиком. Замер — скользящее среднее.
+        stepAcc = Math.min(.08, stepAcc + dt);
+        const stride = stepCost > 11 ? .03 : .016;
+        if (stepAcc >= stride) {
+            const sdt = Math.min(.04, stepAcc);
+            stepAcc = 0;
+            fluidTime += sdt;
+            if (fH) {
+                const t0 = performance.now();
+                fluidStep(sdt);
+                fluidRender();
+                stepCost = stepCost * .85 + (performance.now() - t0) * .15;
+            }
+        }
         const tl = Math.hypot(tilt[0], tilt[1]);
         // наклон видно: холст поворачивается в перспективе, краска течёт к опущенному краю
         cv.style.transform = sv.style.transform = tl > .01 ?
@@ -1508,6 +1588,19 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
     if (btn) btn.onclick = open;
     window.__openStudio = open;  // для проверки
 })();
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
