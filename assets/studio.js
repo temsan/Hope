@@ -1022,8 +1022,8 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
         };
         field(swX, swY, [26, 11], .8);
         field(sw2X, sw2Y, [26, 11], .8);
-        field(hiX, hiY, [9, 3.5], 2.4);
-        field(hi2X, hi2Y, [9, 3.5], 2.4);
+        field(hiX, hiY, [9, 3.5], 2.6);
+        field(hi2X, hi2Y, [9, 3.5], 2.6);
         fCv.width = W; fCv.height = H;      // рисуем в точках холста, а не по грубой сетке: край без ступенек
         fImg = fctx.createImageData(W, H);
         fBase = null;
@@ -1121,13 +1121,13 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
         const phase = .5 + .5 * Math.sin(fluidTime * .9);
         const phase2 = .5 + .5 * Math.sin(fluidTime * 1.7 + 1.2);
         const ox = Math.round(gxv * 2), oy = Math.round(gyv * 2);
-        const MAXV = 2.2;   // клеток за кадр: больше — перенос BFECC разваливается в кашу и даёт ступеньки
+        const MAXV = 2.4;   // клеток за кадр: больше — перенос BFECC разваливается в кашу и даёт ступеньки
         for (let y = 0, i = 0; y < h; y++) {
             for (let x = 0; x < w; x++, i++) {
                 // скорость по толщине здесь или чуть выше по склону — так фронт краски наползает на пустое
                 const ux = x - ox, uy = y - oy, hu = ux >= 0 && ux < w && uy >= 0 && uy < h ? fH[uy * w + ux] : 0;
                 // скорость растёт с толщиной: тонкая плёнка ползёт, лужа бежит — краска тянется
-                const t = Math.max(fH[i], hu), m = Math.min(2.8, t * 3.2);
+                const t = Math.max(fH[i], hu), m = Math.min(2.2, .6 + t * 1.4);
                 if (m < .002) { fVX[i] = fVY[i] = 0; continue; }
                 // крупные вихри ведут поток, мелкие рвут его на жгуты; два поля на масштаб «дышат» во времени
                 const sx = (swX[i] + (sw2X[i] - swX[i]) * phase) * swLo + (hiX[i] + (hi2X[i] - hiX[i]) * phase2) * swHi;
@@ -1508,6 +1508,8 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
     if (btn) btn.onclick = open;
     window.__openStudio = open;  // для проверки
 })();
+
+
 
 
 
