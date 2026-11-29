@@ -632,6 +632,18 @@ html.studio-on body>*:not(.studio){visibility:hidden}
     const shownAngle = () => (mode === 'spin' ? angle : 0);
     const mid = () => { const v = [...touches.values()]; return [(v[0][0] + v[1][0]) / 2, (v[0][1] + v[1][1]) / 2, Math.hypot(v[0][0] - v[1][0], v[0][1] - v[1][1])]; };
     cv.addEventListener('pointerdown', e => {
+        // Правая кнопка — наклон холста (во флюиде): нажали и повели — холст наклоняется в сторону движения,
+        // отпустили — выравнивается. Краску кладёт левая, как и раньше.
+        if (mode === 'fluid' && e.button === 2) {
+            e.preventDefault();
+            try { cv.setPointerCapture(e.pointerId); } catch (_) { /* указатель уже ушёл */ }
+            tilting = false;
+            tiltUntil = 0;
+            tiltDrag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+            tiltGoal = [0, 0];
+            fluidWake(.2);
+            return;
+        }
         e.preventDefault();
         try { cv.setPointerCapture(e.pointerId); } catch (_) { /* указатель уже ушёл */ }
         touches.set(e.pointerId, [e.clientX, e.clientY]);
@@ -658,6 +670,16 @@ html.studio-on body>*:not(.studio){visibility:hidden}
         brushSpinStart();
     });
     cv.addEventListener('pointermove', e => {
+        if (tiltDrag && e.pointerId === tiltDrag.id) {
+            // чем дальше отвели от места нажатия, тем сильнее наклон; больше предела — не наклоняем
+            const k = 150;
+            tiltGoal = [
+                Math.max(-1, Math.min(1, (e.clientX - tiltDrag.x) / k)),
+                Math.max(-1, Math.min(1, (e.clientY - tiltDrag.y) / k)),
+            ];
+            fluidWake(.2);
+            return;
+        }
         if (touches.has(e.pointerId)) touches.set(e.pointerId, [e.clientX, e.clientY]);
         if (pinch && touches.size >= 2) {
             const [x, y, dd] = mid(), [cx, cy] = wrapCenter(), nz = Math.min(5, Math.max(1, pinch.z * dd / pinch.d));
@@ -724,14 +746,21 @@ html.studio-on body>*:not(.studio){visibility:hidden}
         stop();
     }
     const stopDraw = e => {
+        if (tiltDrag && e.pointerId === tiltDrag.id) {
+            // отпустили правую кнопку — холст плавно выравнивается, краска стекает
+            tiltDrag = null;
+            tiltGoal = [0, 0];
+            fluidWake(1.4);
+            return;
+        }
         touches.delete(e.pointerId);
         if (touches.size < 2) pinch = null;
         if (!drawing) return;
         if (mode === 'fluid') {
-            // налили — с «авто» холст сам ненадолго наклоняется, краска течёт; без него лужа просто растекается
+            // налили — краска просто растекается; наклон задаёт правая кнопка
             drawing = null;
             pourLast = null;
-            if (instantOn) tiltStart(2.6); else fluidWake(1.6);
+            fluidWake(1.6);
             return;
         }
         if (brush && hand) brushTo(hand, true);  // дотянуть кисть до последней точки указателя
@@ -741,7 +770,12 @@ html.studio-on body>*:not(.studio){visibility:hidden}
         if (mode === 'instant' && instantOn) develop();  // «сразу» + авто: мазок раскручивается, как только кисть оторвали
     };
     cv.addEventListener('pointerup', stopDraw);
-    cv.addEventListener('pointercancel', e => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; drawing = null; cancelStroke(); brushSpinEnd(); });
+    cv.addEventListener('pointercancel', e => {
+        if (tiltDrag) { tiltDrag = null; tiltGoal = [0, 0]; fluidWake(1.4); }
+        touches.delete(e.pointerId); if (touches.size < 2) pinch = null; drawing = null; cancelStroke(); brushSpinEnd();
+    });
+    // правая кнопка над холстом — наклон, а не меню браузера
+    cv.addEventListener('contextmenu', e => e.preventDefault());
 
     // Раскрутка как у плеера: ▶ разгоняет холст, и он крутится, пока не нажмут ■. ■ — торможение с постоянным
     // замедлением: скорость на входе равна ходу, на выходе — нулю, а холст встаёт в ровное положение.
@@ -764,8 +798,8 @@ html.studio-on body>*:not(.studio){visibility:hidden}
     function showHint() {
         const name = { spin: 'Вращение', instant: 'Проявка', fluid: 'Флюид' }[mode], what = 'холст крутится';
         let t;
-        if (mode === 'fluid') t = spinningNow ? 'холст наклоняется, краска течёт; ■ — выровнять'
-            : instantOn ? 'налейте краску — отпустите, и холст сам наклонится' : 'налейте краску, ▶ — наклонять холст';
+        if (mode === 'fluid') t = spinningNow ? 'холст качается, краска течёт; ■ — выровнять'
+            : 'левой — краска, правой — наклон холста';
         else if (mode === 'instant') t = instantOn ? 'мазок проявится, как только отпустите кисть' : '▶ — проявить, без анимации';
         else if (spinningNow && !brushSpin) t = `${what}; ■ — остановить`;
         else t = instantOn ? `пока кисть на холсте, ${what}` : '▶ — раскрутить';
@@ -893,7 +927,7 @@ html.studio-on body>*:not(.studio){visibility:hidden}
     const FS = 2;
     let fw = 0, fh = 0, fR, fG, fB, fH, fC, tR, tG, tB, tH, tC, swX, swY, fVX, fVY, fA, fT1, fT2, fImg = null, fBase = null, pourLast = null;
     const fCv = document.createElement('canvas'), fctx = fCv.getContext('2d');
-    let tilt = [0, 0], tilting = false, tiltT = 0, tiltA0 = 0, tiltUntil = 0, fRaf = 0, fLast = 0, settleUntil = 0;
+    let tilt = [0, 0], tiltGoal = [0, 0], tilting = false, tiltT = 0, tiltA0 = 0, tiltUntil = 0, tiltDrag = null, fRaf = 0, fLast = 0, settleUntil = 0;
     function fluidEnsure() {
         const w = Math.max(8, Math.round(W / FS)), h = Math.max(8, Math.round(H / FS));
         if (w === fw && h === fh && fH) return;
@@ -1096,8 +1130,8 @@ html.studio-on body>*:not(.studio){visibility:hidden}
     function fluidTick(now) {
         const dt = Math.min(.033, (now - fLast) / 1000);
         fLast = now;
-        // ▶ — холст покачивают по кругу, как при заливке; авто — недолго; ■ — выравнивают
-        let goal = [0, 0];
+        // ▶ — холст покачивают по кругу; правая кнопка задаёт наклон вручную; ■ — выравнивают
+        let goal = tiltGoal;
         if (tilting || now < tiltUntil) {
             tiltT += dt;
             const a = tiltA0 + tiltT * .6, m = .78 + .22 * Math.sin(tiltT * 1.3);
@@ -1110,7 +1144,8 @@ html.studio-on body>*:not(.studio){visibility:hidden}
         // наклон видно: холст поворачивается в перспективе, краска течёт к опущенному краю
         cv.style.transform = sv.style.transform = tl > .01 ?
             `perspective(1400px) rotateX(${(-tilt[1] * 9).toFixed(2)}deg) rotateY(${(tilt[0] * 9).toFixed(2)}deg)` : '';
-        if (mode === 'fluid' && (tilting || now < tiltUntil || now < settleUntil || tl > .01)) fRaf = requestAnimationFrame(fluidTick);
+        const pulling = tiltDrag || tiltGoal[0] || tiltGoal[1];
+        if (mode === 'fluid' && (tilting || now < tiltUntil || now < settleUntil || tl > .01 || pulling)) fRaf = requestAnimationFrame(fluidTick);
         else {
             fRaf = 0;
             cv.style.transform = sv.style.transform = '';
@@ -1122,6 +1157,8 @@ html.studio-on body>*:not(.studio){visibility:hidden}
         if (!fBase) fluidBase();
         tiltA0 = rnd(0, Math.PI * 2);
         tiltT = 0;
+        tiltGoal = [0, 0];   // ручной наклон уступает место автопокачиванию
+        tiltDrag = null;
         if (sec) tiltUntil = performance.now() + sec * 1000;
         else { tilting = true; buttons(true); }
         fluidWake(.5);
@@ -1129,6 +1166,8 @@ html.studio-on body>*:not(.studio){visibility:hidden}
     function tiltStop() {
         tilting = false;
         tiltUntil = 0;
+        tiltGoal = [0, 0];   // и ручной наклон тоже отпускаем
+        tiltDrag = null;
         fluidWake(1.4);   // краска ещё стекает, пока холст выравнивается
         buttons(false);
     }
@@ -1241,7 +1280,7 @@ html.studio-on body>*:not(.studio){visibility:hidden}
         if (next === mode) return;
         if (raf && next !== 'spin') stop();          // раскрутка останавливается до смены вида
         if (mode === 'fluid') {                      // из заливки: всё налитое уже на холсте, слой сбрасываем
-            tilting = false; tiltUntil = 0; tilt = [0, 0];
+            tilting = false; tiltUntil = 0; tilt = [0, 0]; tiltGoal = [0, 0]; tiltDrag = null;
             fluidReset();
             cv.style.transform = sv.style.transform = '';
             spinningNow = false;
