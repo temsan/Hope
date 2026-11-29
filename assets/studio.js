@@ -973,22 +973,46 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
         swX = A(); swY = A(); sw2X = A(); sw2Y = A();
         hiX = A(); hiY = A(); hi2X = A(); hi2Y = A();
         fVX = A(); fVY = A(); fA = A(); fT1 = A(); fT2 = A();
-        // Завихрения — ротор плавного шума, двумя масштабами. Крупный задаёт общее течение, мелкий рвёт краску
-        // на жгуты и закручивает их, как акрил по воде. В каждом масштабе два поля с разными фазами: в кадре они
-        // смешиваются, и вихри «дышат» — перестраиваются на ходу.
-        const curl = (p, outX, outY, f = 1) => {
-            const pot = (x, y) => Math.sin(x * .045 * f + p[0]) * Math.cos(y * .05 * f + p[1]) +
-                .5 * Math.sin((x + y) * .09 * f + p[2]) + .35 * Math.cos(x * .13 * f - y * .11 * f + p[1]);
+        // Завихрения — ротор плавного шума на случайной решётке (случайные значения в узлах и сглаженная
+        // интерполяция). Синусоиды давали повторяющийся узор с ровным шагом, у решётки повторов нет.
+        // Крупный масштаб ведёт поток, мелкий рвёт краску на жгуты.
+        const noise2 = cell => {
+            const gw = Math.ceil(w / cell) + 3, gh = Math.ceil(h / cell) + 3;
+            const g = new Float32Array(gw * gh);
+            for (let i = 0; i < g.length; i++) g[i] = Math.random() * 2 - 1;
+            const sm = t => t * t * (3 - 2 * t);
+            return (x, y) => {
+                const fx = x / cell, fy = y / cell, ix = Math.floor(fx), iy = Math.floor(fy);
+                const tx = sm(fx - ix), ty = sm(fy - iy);
+                const i00 = iy * gw + ix, i10 = i00 + 1, i01 = i00 + gw, i11 = i01 + 1;
+                const a = g[i00] + (g[i10] - g[i00]) * tx, b = g[i01] + (g[i11] - g[i01]) * tx;
+                return a + (b - a) * ty;
+            };
+        };
+        // поле завихрений: потенциал из двух решёток, скорость — его ротор; приводим к общей амплитуде
+        const field = (outX, outY, cells, gain) => {
+            const ns = cells.map(noise2), P = new Float32Array(n);
+            for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+                let v = 0;
+                for (let k = 0; k < ns.length; k++) v += ns[k](x, y) * (k ? .55 : 1);
+                P[y * w + x] = v;
+            }
+            let mx = 0;
             for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
                 const i = y * w + x;
-                outX[i] = (pot(x, y + 1) - pot(x, y - 1)) * 2;
-                outY[i] = -(pot(x + 1, y) - pot(x - 1, y)) * 2;
+                const xm = x > 0 ? i - 1 : i, xp = x < w - 1 ? i + 1 : i;
+                const ym = y > 0 ? i - w : i, yp = y < h - 1 ? i + w : i;
+                outX[i] = (P[yp] - P[ym]) * 2;
+                outY[i] = -(P[xp] - P[xm]) * 2;
+                const m = Math.max(Math.abs(outX[i]), Math.abs(outY[i]));
+                if (m > mx) mx = m;
             }
+            if (mx > 0) { const k = gain / mx; for (let i = 0; i < n; i++) { outX[i] *= k; outY[i] *= k; } }
         };
-        curl([rnd(0, 9), rnd(0, 9), rnd(0, 9)], swX, swY, 1);
-        curl([rnd(0, 9), rnd(0, 9), rnd(0, 9)], sw2X, sw2Y, 1);
-        curl([rnd(0, 9), rnd(0, 9), rnd(0, 9)], hiX, hiY, 3.4);
-        curl([rnd(0, 9), rnd(0, 9), rnd(0, 9)], hi2X, hi2Y, 3.4);
+        field(swX, swY, [26, 11], .8);
+        field(sw2X, sw2Y, [26, 11], .8);
+        field(hiX, hiY, [9, 3.5], 2.4);
+        field(hi2X, hi2Y, [9, 3.5], 2.4);
         fCv.width = W; fCv.height = H;      // рисуем в точках холста, а не по грубой сетке: край без ступенек
         fImg = fctx.createImageData(W, H);
         fBase = null;
@@ -1065,32 +1089,25 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
     // чёрное из пустых клеток. Перенос с поправкой ошибки (BFECC: вперёд, назад, поправка, снова вперёд) почти не
     // размывает: слои цвета и ячейки остаются чёткими. Потом растекание: толстое отдаёт соседям, тонкое стоит.
     function fluidStep(dt) {
-        const w = fw, h = fh, n = w * h, gxv = tilt[0], gyv = tilt[1], spd = 50 * dt;
+        const w = fw, h = fh, n = w * h, gxv = tilt[0], gyv = tilt[1], spd = 44 * dt;
         // Наклон задаёт не только уклон, но и злость вихрей: на ровном холсте краска почти стоит,
         // при наклоне её рвёт на жгуты и закручивает — как акрил по воде.
         const tv = Math.min(1.6, Math.hypot(gxv, gyv));
         const swLo = (4 + 50 * tv) * dt, swHi = (4 + 40 * tv) * dt;
         const phase = .5 + .5 * Math.sin(fluidTime * .9);
         const phase2 = .5 + .5 * Math.sin(fluidTime * 1.7 + 1.2);
-        // вихри едут вместе с краской вниз по уклону, а не стоят на месте
-        const sxo = ((Math.round(fluidTime * gxv * 9) % w) + w) % w;
-        const syo = ((Math.round(fluidTime * gyv * 9) % h) + h) % h;
-        const hxo = ((Math.round(fluidTime * (gxv * 17 + .7)) % w) + w) % w;
-        const hyo = ((Math.round(fluidTime * (gyv * 17 + .5)) % h) + h) % h;
         const ox = Math.round(gxv * 2), oy = Math.round(gyv * 2);
-        const MAXV = 2.6;   // клеток за кадр: больше — перенос BFECC разваливается в кашу
+        const MAXV = 3.0;   // клеток за кадр: больше — перенос BFECC разваливается в кашу
         for (let y = 0, i = 0; y < h; y++) {
-            const drift = ((y + syo) % h) * w, driftHi = ((y + hyo) % h) * w;
             for (let x = 0; x < w; x++, i++) {
                 // скорость по толщине здесь или чуть выше по склону — так фронт краски наползает на пустое
                 const ux = x - ox, uy = y - oy, hu = ux >= 0 && ux < w && uy >= 0 && uy < h ? fH[uy * w + ux] : 0;
-                // скорость растёт с квадратом толщины: толстое бежит, тонкая плёнка почти стоит — краска тянется
-                const t = Math.max(fH[i], hu), m = Math.min(2.8, t * 3.2);   // вязкость: тонкая плёнка ползёт, лужа бежит
+                // скорость растёт с толщиной: тонкая плёнка ползёт, лужа бежит — краска тянется
+                const t = Math.max(fH[i], hu), m = Math.min(2.8, t * 3.2);
                 if (m < .002) { fVX[i] = fVY[i] = 0; continue; }
-                const j = drift + (x + sxo) % w, jh = driftHi + (x + hxo) % w;
-                // крупные вихри ведут поток, мелкие рвут его на жгуты
-                const sx = (swX[j] + (sw2X[j] - swX[j]) * phase) * swLo + (hiX[jh] + (hi2X[jh] - hiX[jh]) * phase2) * swHi;
-                const sy = (swY[j] + (sw2Y[j] - swY[j]) * phase) * swLo + (hiY[jh] + (hi2Y[jh] - hiY[jh]) * phase2) * swHi;
+                // крупные вихри ведут поток, мелкие рвут его на жгуты; два поля на масштаб «дышат» во времени
+                const sx = (swX[i] + (sw2X[i] - swX[i]) * phase) * swLo + (hiX[i] + (hi2X[i] - hiX[i]) * phase2) * swHi;
+                const sy = (swY[i] + (sw2Y[i] - swY[i]) * phase) * swLo + (hiY[i] + (hi2Y[i] - hiY[i]) * phase2) * swHi;
                 let vx = (gxv * spd + sx) * m, vy = (gyv * spd + sy) * m;
                 const sp = Math.hypot(vx, vy);
                 if (sp > MAXV) { const k = MAXV / sp; vx *= k; vy *= k; }
@@ -1434,6 +1451,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
     if (btn) btn.onclick = open;
     window.__openStudio = open;  // для проверки
 })();
+
 
 
 
