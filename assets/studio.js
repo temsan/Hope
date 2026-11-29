@@ -341,6 +341,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
             p.x = ox + (p.x - cur.ox) / cur.k * k; p.y = oy + (p.y - cur.oy) / cur.k * k; p.m *= k / cur.k;
         });
         makeGrid();
+        fitViewport();
     }
 
     // Сетка мокрой краски: цвет (0..255) и влажность (0..1) в клетке CELL×CELL точек холста.
@@ -1525,15 +1526,22 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
         }, 'image/png');
     };
 
-    // Мастерская занимает весь экран, но при щипковом масштабе страницы (телефон, планшет) видно только часть
-    // layout-вьюпорта: кнопки и холст уезжают за край. Подгоняем всю мастерскую под видимую область — сжимаем
-    // её на 1/scale и сдвигаем к её левому верхнему углу.
+    // Мастерская целиком укладывается в видимую область. Причины, по которым содержимое может не влезть две:
+    // щипковый масштаб страницы (виден только кусок layout-вьюпорта) и слишком широкие панели. В обоих случаях
+    // сжимаем и подводим содержимое к левому верхнему углу видимой области — кнопки не обрезаются.
     function fitViewport() {
         const vv = window.visualViewport;
         if (!vv || root.hidden) return;
+        const boxes = [$('.toolbar'), $('.side'), wrap].map(el => ({
+            l: el.offsetLeft, t: el.offsetTop, r: el.offsetLeft + el.offsetWidth, b: el.offsetTop + el.offsetHeight,
+        }));
+        const l = Math.min(...boxes.map(b => b.l)), t = Math.min(...boxes.map(b => b.t));
+        const r = Math.max(...boxes.map(b => b.r)), b = Math.max(...boxes.map(b => b.b));
+        const cw = Math.max(1, r - l), ch = Math.max(1, b - t);
+        const k = Math.min(1, vv.width / cw, vv.height / ch);
         root.style.transformOrigin = '0 0';
-        root.style.transform = vv.scale > 1.01
-            ? `translate(${vv.offsetLeft}px, ${vv.offsetTop}px) scale(${(1 / vv.scale).toFixed(4)})`
+        root.style.transform = k < .999
+            ? `translate(${(vv.offsetLeft - l * k).toFixed(1)}px, ${(vv.offsetTop - t * k).toFixed(1)}px) scale(${k.toFixed(4)})`
             : '';
     }
     let opener = null, sceneWas = false;
@@ -1591,6 +1599,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
     if (btn) btn.onclick = open;
     window.__openStudio = open;  // для проверки
 })();
+
 
 
 
