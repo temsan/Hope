@@ -702,12 +702,15 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
     });
     cv.addEventListener('pointermove', e => {
         if (tiltDrag && e.pointerId === tiltDrag.id) {
-            // чем дальше отвели от места нажатия, тем сильнее наклон; больше предела — не наклоняем
-            const k = 150;
-            tiltGoal = [
-                Math.max(-1, Math.min(1, (e.clientX - tiltDrag.x) / k)),
-                Math.max(-1, Math.min(1, (e.clientY - tiltDrag.y) / k)),
-            ];
+            // Наклон ровно в сторону указателя: направление не искажается, сила растёт от мёртвой зоны до
+            // полного наклона. Мёртвая зона гасит дрожь руки, полный наклон — уже через 110 px от нажатия.
+            const dx = e.clientX - tiltDrag.x, dy = e.clientY - tiltDrag.y, len = Math.hypot(dx, dy);
+            const DEAD = 3, FULL = 110;
+            if (len <= DEAD) tiltGoal = [0, 0];
+            else {
+                const k = Math.min(1, (len - DEAD) / (FULL - DEAD)) / len;
+                tiltGoal = [dx * k, dy * k];
+            }
             fluidWake(.2);
             return;
         }
@@ -1062,7 +1065,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
     // чёрное из пустых клеток. Перенос с поправкой ошибки (BFECC: вперёд, назад, поправка, снова вперёд) почти не
     // размывает: слои цвета и ячейки остаются чёткими. Потом растекание: толстое отдаёт соседям, тонкое стоит.
     function fluidStep(dt) {
-        const w = fw, h = fh, n = w * h, gxv = tilt[0], gyv = tilt[1], spd = 30 * dt;
+        const w = fw, h = fh, n = w * h, gxv = tilt[0], gyv = tilt[1], spd = 50 * dt;
         // Наклон задаёт не только уклон, но и злость вихрей: на ровном холсте краска почти стоит,
         // при наклоне её рвёт на жгуты и закручивает — как акрил по воде.
         const tv = Math.min(1.6, Math.hypot(gxv, gyv));
@@ -1082,7 +1085,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
                 // скорость по толщине здесь или чуть выше по склону — так фронт краски наползает на пустое
                 const ux = x - ox, uy = y - oy, hu = ux >= 0 && ux < w && uy >= 0 && uy < h ? fH[uy * w + ux] : 0;
                 // скорость растёт с квадратом толщины: толстое бежит, тонкая плёнка почти стоит — краска тянется
-                const t = Math.max(fH[i], hu), m = Math.min(2.8, t * 2.6);   // вязкость: тонкая плёнка ползёт, лужа бежит
+                const t = Math.max(fH[i], hu), m = Math.min(2.8, t * 3.2);   // вязкость: тонкая плёнка ползёт, лужа бежит
                 if (m < .002) { fVX[i] = fVY[i] = 0; continue; }
                 const j = drift + (x + sxo) % w, jh = driftHi + (x + hxo) % w;
                 // крупные вихри ведут поток, мелкие рвут его на жгуты
@@ -1198,8 +1201,9 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
             const a = tiltA0 + tiltT * .6, m = .78 + .22 * Math.sin(tiltT * 1.3);
             goal = [Math.cos(a) * m, Math.sin(a) * m];
         }
-        tilt[0] += (goal[0] - tilt[0]) * Math.min(1, dt * 3);
-        tilt[1] += (goal[1] - tilt[1]) * Math.min(1, dt * 3);
+        // холст догоняет наклон быстро (~0,1 с): размазывание идёт за указателем, а не спустя полсекунды
+        tilt[0] += (goal[0] - tilt[0]) * Math.min(1, dt * 24);
+        tilt[1] += (goal[1] - tilt[1]) * Math.min(1, dt * 24);
         fluidTime += dt;
         if (fH) { fluidStep(dt); fluidRender(); }
         const tl = Math.hypot(tilt[0], tilt[1]);
@@ -1430,6 +1434,10 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
     if (btn) btn.onclick = open;
     window.__openStudio = open;  // для проверки
 })();
+
+
+
+
 
 
 
