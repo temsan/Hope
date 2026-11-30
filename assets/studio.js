@@ -1093,7 +1093,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
             if (l > .1) { nx = -dy / l; ny = dx / l; }
         }
         pourLast = [x, y];
-        strokes.push({ x: gx, y: gy, t: fluidTime, r: Math.max(5, gr * 3.0) });
+        strokes.push({ x: gx, y: gy, t: fluidTime, r: Math.max(6, gr * 3.6) });
         if (strokes.length > 48) strokes.shift();
         strokeLive = fluidTime + 4;
         for (let yy = Math.max(0, Math.floor(gy - gr)); yy <= Math.min(fh - 1, Math.ceil(gy + gr)); yy++) {
@@ -1176,13 +1176,13 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
         for (let s = strokes.length - 1; s >= 0; s--) {
             const st = strokes[s], age = fluidTime - st.t;
             if (age > 6) { strokes.splice(s, 1); continue; }
-            const k = Math.exp(-age * 1.2), R = st.r, R2 = R * R;
+            const k = Math.exp(-age * .8), R = st.r, R2 = R * R;
             for (let y = Math.max(0, Math.floor(st.y - R)); y <= Math.min(h - 1, Math.ceil(st.y + R)); y++) {
                 for (let x = Math.max(0, Math.floor(st.x - R)); x <= Math.min(w - 1, Math.ceil(st.x + R)); x++) {
                     const dx = x - st.x, dy = y - st.y, d2 = dx * dx + dy * dy;
                     if (d2 > R2) continue;
-                    const d = Math.sqrt(d2) || 1, fall = 1 - d / R, push = 10 * k * fall * fall, i = y * w + x;
-                    fVX[i] += push * (.45 * dx / d + 2.2 * swX[i]); fVY[i] += push * (.45 * dy / d + 2.2 * swY[i]);
+                    const d = Math.sqrt(d2) || 1, fall = 1 - d / R, push = 15 * k * fall * fall, i = y * w + x;
+                    fVX[i] += push * (.4 * dx / d + 3.0 * swX[i]); fVY[i] += push * (.4 * dy / d + 3.0 * swY[i]);
                 }
             }
         }
@@ -1244,7 +1244,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
             // там, где краска едет (свежий мазок или наклон), соседние цвета перемешиваются охотнее — так
             // смешение идёт за течением, а не по всему холсту сразу
             const sp = Math.abs(fVX[i]) + Math.abs(fVY[i]) + Math.abs(fVX[j]) + Math.abs(fVY[j]);
-            const Dl = D + Math.min(.5, sp * .5) * dt;
+            const Dl = D + Math.min(1.1, sp * .9) * dt;
             let F = Dl * (a * a - b * b);
             if (Math.abs(F) < 1e-5) return;
             let s0 = i, d0 = j;
@@ -1636,6 +1636,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
     if (btn) btn.onclick = open;
     window.__openStudio = open;  // для проверки
 })();
+
 
 
 
