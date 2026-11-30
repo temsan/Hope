@@ -987,7 +987,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
     let stepAcc = 0, stepCost = 8, boundsDirty = true;   // время шага, его стоимость и «границы краски устарели»
     function fluidEnsure() {
         // больше ~120 тысяч клеток шаг течения не успевает за кадром — на крупном холсте сетку берём грубее
-        FS = Math.max(2, Math.ceil(Math.sqrt((W * H) / 70000)));
+        FS = Math.max(2, Math.ceil(Math.sqrt((W * H) / 160000)));
         const w = Math.max(8, Math.round(W / FS)), h = Math.max(8, Math.round(H / FS));
         if (w === fw && h === fh && fH) return;
         fw = w; fh = h;
@@ -1202,7 +1202,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
         let bx0 = w, bx1 = -1, by0 = h, by1 = -1;
         for (let y = 0, i = 0; y < h; y++) {
             for (let x = 0; x < w; x++, i++) {
-                const hh = fH[i], film = Math.min(H0[i], .13);
+                const hh = fH[i], film = Math.min(H0[i], .3);
                 // краска, утёкшая дальше, оставляет за собой тонкую плёнку своего цвета
                 if (hh < film) fH[i] = film;
                 else if (hh > 1e-4) { fR[i] = tR[i] / hh; fG[i] = tG[i] / hh; fB[i] = tB[i] / hh; fC[i] = Math.min(1, tC[i] / hh); }
@@ -1296,17 +1296,10 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
                 let g = (fG[i] * a00 + fG[i + 1] * a10 + fG[i + w] * a01 + fG[i + w + 1] * a11) / sa;
                 let b = (fB[i] * a00 + fB[i + 1] * a10 + fB[i + w] * a01 + fB[i + w + 1] * a11) / sa;
                 const c = (fC[i] * a00 + fC[i + 1] * a10 + fC[i + w] * a01 + fC[i + w + 1] * a11) / sa;
-                if (c > .3) {
-                    const t0 = Math.min(1, Math.max(0, (c - .45) / .2)), t = t0 * t0 * (3 - 2 * t0);
-                    r += (1 - r) * .28 * t; g += (1 - g) * .28 * t; b += (1 - b) * .28 * t;
-                    // кайма шире и мягче: узкая привязывалась к клеткам и давала решётку
-                    const rim = Math.max(0, 1 - Math.abs(c - .45) / .2) * .16;
-                    r *= 1 - rim; g *= 1 - rim; b *= 1 - rim;
-                }
-                const lit = 1 + Math.max(-.06, Math.min(.06, (h00 - h11) * .3));
+                const lit = 1 + Math.max(-.03, Math.min(.03, (h00 - h11) * .25));
                 D8[k] = Math.min(255, r * 255 * lit); D8[k + 1] = Math.min(255, g * 255 * lit); D8[k + 2] = Math.min(255, b * 255 * lit);
                 // край краски — чёткий, как у настоящей лужи
-                const e = Math.min(1, Math.max(0, (hh - .03) / .07));
+                const e = Math.min(1, Math.max(0, (hh - .02) / .04));
                 D8[k + 3] = e * e * (3 - 2 * e) * 255;
             }
         }
@@ -1615,6 +1608,10 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
     if (btn) btn.onclick = open;
     window.__openStudio = open;  // для проверки
 })();
+
+
+
+
 
 
 
