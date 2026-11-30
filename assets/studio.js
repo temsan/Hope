@@ -814,7 +814,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
             // налили — с «авто» холст сам ненадолго наклоняется, краска течёт; без него лужа просто растекается
             drawing = null;
             pourLast = null;
-            if (instantOn) tiltStart(2.6); else fluidWake(1.6);
+            fluidWake(1.6);
             return;
         }
         if (brush && hand) brushTo(hand, true);  // дотянуть кисть до последней точки указателя
@@ -982,6 +982,8 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
     let fw = 0, fh = 0, fR, fG, fB, fH, fC, tR, tG, tB, tH, tC, swX, swY, sw2X, sw2Y, hiX, hiY, hi2X, hi2Y, fVX, fVY, fA, fT1, fT2, fImg = null, fBase = null, pourLast = null;
     const fCv = document.createElement('canvas'), fctx = fCv.getContext('2d');
     let tilt = [0, 0], tiltGoal = [0, 0], tilting = false, tiltT = 0, tiltA0 = 0, tiltUntil = 0, tiltDrag = null, fRaf = 0, fLast = 0, settleUntil = 0, fluidTime = 0, fluidFrame = 0;
+    const strokes = [];   // свежие точки мазка со своим напором
+    let strokeLive = 0;   // до какого времени шаг течения нужен из-за мазков
     // границы краски на сетке и прошлый прямоугольник отрисовки (в точках холста)
     let fBX0 = 1, fBX1 = -1, fBY0 = 1, fBY1 = -1, rPX0 = 0, rPY0 = 0, rPX1 = 0, rPY1 = 0;
     let stepAcc = 0, stepCost = 8, boundsDirty = true;   // время шага, его стоимость и «границы краски устарели»
@@ -1091,6 +1093,9 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
             if (l > .1) { nx = -dy / l; ny = dx / l; }
         }
         pourLast = [x, y];
+        strokes.push({ x: gx, y: gy, t: fluidTime, r: Math.max(5, gr * 3.0) });
+        if (strokes.length > 48) strokes.shift();
+        strokeLive = fluidTime + 4;
         for (let yy = Math.max(0, Math.floor(gy - gr)); yy <= Math.min(fh - 1, Math.ceil(gy + gr)); yy++) {
             for (let xx = Math.max(0, Math.floor(gx - gr)); xx <= Math.min(fw - 1, Math.ceil(gx + gr)); xx++) {
                 const dx = xx - gx, dy = yy - gy, q = (dx * dx + dy * dy) / (gr * gr);
@@ -1159,11 +1164,28 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
         // Наклон задаёт не только уклон, но и злость вихрей: на ровном холсте краска почти стоит,
         // при наклоне её рвёт на жгуты и закручивает — как акрил по воде.
         const tv = Math.min(1.6, Math.hypot(gxv, gyv));
-        const swLo = (4 + 50 * tv) * dt, swHi = (4 + 40 * tv) * dt;
+        // Вихри есть только от наклона: ровная доска не трогает уже лежащую краску.
+        const swLo = 50 * tv * dt, swHi = 40 * tv * dt;
         const phase = .5 + .5 * Math.sin(fluidTime * .9);
         const phase2 = .5 + .5 * Math.sin(fluidTime * 1.7 + 1.2);
         const ox = Math.round(gxv * 2), oy = Math.round(gyv * 2);
         const MAXV = Math.min(4.5, 144 * dt);   // клеток за шаг: предел по скорости, чтобы перенос не разваливался
+        // Напор мазка: вокруг свежей капли краска расходится от середины и закручивается. Это перенос, а не
+        // сглаживание, и живёт он только у самой капли — остальная картина стоит.
+        fVX.fill(0); fVY.fill(0);
+        for (let s = strokes.length - 1; s >= 0; s--) {
+            const st = strokes[s], age = fluidTime - st.t;
+            if (age > 6) { strokes.splice(s, 1); continue; }
+            const k = Math.exp(-age * 1.2), R = st.r, R2 = R * R;
+            for (let y = Math.max(0, Math.floor(st.y - R)); y <= Math.min(h - 1, Math.ceil(st.y + R)); y++) {
+                for (let x = Math.max(0, Math.floor(st.x - R)); x <= Math.min(w - 1, Math.ceil(st.x + R)); x++) {
+                    const dx = x - st.x, dy = y - st.y, d2 = dx * dx + dy * dy;
+                    if (d2 > R2) continue;
+                    const d = Math.sqrt(d2) || 1, fall = 1 - d / R, push = 10 * k * fall * fall, i = y * w + x;
+                    fVX[i] += push * (.45 * dx / d + 2.2 * swX[i]); fVY[i] += push * (.45 * dy / d + 2.2 * swY[i]);
+                }
+            }
+        }
         for (let y = 0, i = 0; y < h; y++) {
             for (let x = 0; x < w; x++, i++) {
                 // скорость по толщине здесь или чуть выше по склону — так фронт краски наползает на пустое
@@ -1174,7 +1196,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
                 // крупные вихри ведут поток, мелкие рвут его на жгуты; два поля на масштаб «дышат» во времени
                 const sx = (swX[i] + (sw2X[i] - swX[i]) * phase) * swLo + (hiX[i] + (hi2X[i] - hiX[i]) * phase2) * swHi;
                 const sy = (swY[i] + (sw2Y[i] - swY[i]) * phase) * swLo + (hiY[i] + (hi2Y[i] - hiY[i]) * phase2) * swHi;
-                let vx = (gxv * spd + sx) * m, vy = (gyv * spd + sy) * m;
+                let vx = (gxv * spd + sx) * m + fVX[i], vy = (gyv * spd + sy) * m + fVY[i];
                 const sp = Math.hypot(vx, vy);
                 if (sp > MAXV) { const k = MAXV / sp; vx *= k; vy *= k; }
                 fVX[i] = vx; fVY[i] = vy;
@@ -1195,16 +1217,17 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
         for (let c = 0; c < 4; c++) {
             const F = fields[c];
             for (let i = 0; i < n; i++) fA[i] = F[i] * H0[i];
-            bf(fA, outs[c]);
+            fluidAdvectPlain(fA, outs[c]);
         }
-        bf(H0, fH);
+        fluidAdvectPlain(H0, fH);
         // Заодно запоминаем, где краска есть: отрисовывать весь холст каждый кадр незачем — только этот кусок.
         let bx0 = w, bx1 = -1, by0 = h, by1 = -1;
         for (let y = 0, i = 0; y < h; y++) {
             for (let x = 0; x < w; x++, i++) {
-                const hh = fH[i], film = Math.min(H0[i], .3);
+                const hh = fH[i], film = Math.min(H0[i], .13);
                 // краска, утёкшая дальше, оставляет за собой тонкую плёнку своего цвета
-                if (hh < film) fH[i] = film;
+                // плёнку поднимаем только там, где краска действительно едет: иначе любой шаг течения менял бы весь холст
+                if (hh < film && (fVX[i] !== 0 || fVY[i] !== 0)) fH[i] = film;
                 else if (hh > 1e-4) { fR[i] = tR[i] / hh; fG[i] = tG[i] / hh; fB[i] = tB[i] / hh; fC[i] = Math.min(1, tC[i] / hh); }
                 else { fH[i] = 0; fC[i] = 0; }
                 if (fH[i] > .02) { if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; }
@@ -1215,10 +1238,14 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
         }
         fBX0 = bx0; fBX1 = bx1; fBY0 = by0; fBY1 = by1;
         boundsDirty = false;
-        const D = (1.4 + 3 * tv) * dt;   // наклон сильнее — края лужей размазываются шире
+        const D = 3 * tv * dt;   // растекание от наклона
         const move = (i, j) => {
             const a = fH[i], b = fH[j];
-            let F = D * (a * a - b * b);
+            // там, где краска едет (свежий мазок или наклон), соседние цвета перемешиваются охотнее — так
+            // смешение идёт за течением, а не по всему холсту сразу
+            const sp = Math.abs(fVX[i]) + Math.abs(fVY[i]) + Math.abs(fVX[j]) + Math.abs(fVY[j]);
+            const Dl = D + Math.min(.5, sp * .5) * dt;
+            let F = Dl * (a * a - b * b);
             if (Math.abs(F) < 1e-5) return;
             let s0 = i, d0 = j;
             if (F < 0) { F = -F; s0 = j; d0 = i; }
@@ -1344,7 +1371,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
         const tv = Math.hypot(tilt[0], tilt[1]);
         // Краска течёт только когда холст наклонён: ровная доска ничего не размазывает. Иначе любой мазок в
         // одной точке тянул за собой всю картину — течение-то считается по всему холсту.
-        if (stepAcc >= stride) {
+        if ((tv > .012 || fluidTime < strokeLive) && stepAcc >= stride) {
             const sdt = Math.min(.04, stepAcc);
             stepAcc = 0;
             fluidTime += sdt;
@@ -1360,9 +1387,10 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
         cv.style.transform = sv.style.transform = tl > .01 ?
             `perspective(1400px) rotateX(${(-tilt[1] * 9).toFixed(2)}deg) rotateY(${(tilt[0] * 9).toFixed(2)}deg)` : '';
         const pulling = tiltDrag || tiltGoal[0] || tiltGoal[1];
-        if (mode === 'fluid' && (tilting || now < tiltUntil || now < settleUntil || tl > .01 || pulling)) fRaf = requestAnimationFrame(fluidTick);
+        if (mode === 'fluid' && (tilting || now < tiltUntil || now < settleUntil || tl > .01 || pulling || fluidTime < strokeLive)) fRaf = requestAnimationFrame(fluidTick);
         else {
             fRaf = 0;
+            strokes.length = 0; strokeLive = 0;   // остановились — старые напоры не копим
             cv.style.transform = sv.style.transform = '';
             if (!tilting && spinningNow && mode === 'fluid') buttons(false);
         }
@@ -1608,6 +1636,16 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
     if (btn) btn.onclick = open;
     window.__openStudio = open;  // для проверки
 })();
+
+
+
+
+
+
+
+
+
+
 
 
 
