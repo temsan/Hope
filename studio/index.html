@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Своя раскрутка — мастерская</title>
+<meta name="description" content="Мастерская «Своя раскрутка»: налейте краску на холст, наклоните его правой кнопкой и раскрутите — краска расходится, как у Надежды Терёшкиной.">
+<meta name="theme-color" content="#050608">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Spectral:ital,wght@0,400;0,500;1,400;1,500&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23050608'/%3E%3Ccircle cx='24' cy='26' r='11' fill='%23d6322b'/%3E%3Ccircle cx='40' cy='34' r='11' fill='%232f6fd0' opacity='.9'/%3E%3Ccircle cx='32' cy='44' r='8' fill='%23d6b775' opacity='.9'/%3E%3C/svg%3E">
+<style>
+  html, body { height: 100%; margin: 0; background: #050608; color: #efe7d8; }
+  body {
+    font-family: Manrope, sans-serif;
+    overflow: hidden;
+    background: radial-gradient(ellipse at 50% 42%, #171320 0%, #050608 74%);
+  }
+  .entry {
+    position: fixed; inset: 0;
+    display: grid; place-content: center; justify-items: center;
+    gap: 1.5rem; padding: 1.5rem; text-align: center;
+  }
+  .entry h1 {
+    margin: 0;
+    font: 400 clamp(2.1rem, 6vw, 3.8rem)/.95 Spectral, serif;
+    letter-spacing: -.045em;
+  }
+  .entry h1 em { display: block; font-style: italic; color: #d6b775; }
+  .entry p { margin: 0; max-width: 32rem; color: #efe7d89e; font-size: .92rem; line-height: 1.6; }
+  .entry button {
+    margin-top: .3rem; padding: .9rem 1.8rem; border: 1px solid #efe7d84d; border-radius: 999px;
+    background: none; color: #efe7d8; font: inherit; font-size: .95rem; cursor: pointer;
+    transition: background .2s, color .2s, border-color .2s;
+  }
+  .entry button:hover, .entry button:focus-visible { background: #efe7d8; color: #050608; border-color: #efe7d8; }
+  .entry .hint { color: #efe7d85c; font-size: .78rem; letter-spacing: .02em; }
+  @media (max-width: 480px) { .entry { gap: 1.05rem; } .entry p { font-size: .86rem; } }
+</style>
+</head>
+<body>
+  <section class="entry" aria-label="Мастерская «Своя раскрутка»">
+    <h1>Своя <em>раскрутка</em></h1>
+    <p>Налейте краску на холст, наклоните его правой кнопкой — краска расходится и переплетается. Наклоняйте, пока не понравится, и сохраните в PNG.</p>
+    <button id="studioOpen" type="button">открыть мастерскую</button>
+    <p class="hint">левая кнопка — краска, правая — наклон холста, ▶ — раскрутить</p>
+  </section>
+
+  <!-- Движок мастерской общий с галереей: правится в assets/studio.js и работает в обоих местах -->
+  <script src="../assets/studio.js"></script>
+  <script>
+    // Отдельное приложение — мастерская открывается сразу; кнопка остаётся, чтобы вернуться после закрытия.
+    (function () {
+      const open = () => window.__openStudio && window.__openStudio();
+      if (document.readyState === 'complete') open();
+      else window.addEventListener('load', open, { once: true });
+    })();
+  </script>
+</body>
+</html>
