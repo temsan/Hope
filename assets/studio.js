@@ -111,7 +111,6 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
 .studio[data-layout=tall] .side{grid-column:1;grid-row:3;width:auto;max-width:100%;max-height:none;overflow:visible;
   align-self:start;align-content:start;justify-items:center;text-align:center;gap:.5rem;padding-inline:.6rem}
 .studio[data-layout=tall] h2,.studio[data-layout=tall] .side p,.studio[data-layout=tall] .mat-name{display:none}
-.studio[data-layout=tall] .paints{max-width:15rem}
 .studio h2{margin:0;font:400 clamp(1.8rem,3.4vw,2.8rem)/.9 Spectral,serif;letter-spacing:-.04em}
 .studio h2 em{color:#d6b775}
 .studio p{margin:0;color:#efe7d89e;font-size:.82rem;line-height:1.6}
@@ -132,7 +131,10 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
 .studio .med svg .wash{opacity:.45}
 .studio .med[aria-pressed=true]{background:#efe7d8;color:#050608}
 .studio .mat-name{font-size:.72rem;color:#efe7d8b3;letter-spacing:.04em}
-.studio .paints{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:.45rem;width:100%;max-width:min(18.5rem,100%);justify-self:center}
+/* Краски — плавающая палитра в левом верхнем углу холста: ближе к работе, чем панель справа */
+.studio .paints{position:absolute;left:.55rem;top:.55rem;z-index:4;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:.35rem;width:clamp(6.4rem,11vw,9rem);padding:.45rem;border-radius:.7rem;
+  background:rgb(10 10 14 / .72);box-shadow:0 6px 18px #0008, inset 0 0 0 1px #efe7d81f;backdrop-filter:blur(6px)}
 .studio .paint{width:100%;height:auto;aspect-ratio:1;border-radius:46% 54% 50% 50%/55% 45% 55% 45%;border:0;cursor:pointer;padding:0;
   box-shadow:inset -4px -5px 8px #0006,inset 3px 3px 6px #fff4;transition:transform .15s}
 .studio .paint[aria-pressed=true]{transform:scale(1.18);outline:2px solid #efe7d8;outline-offset:3px}
@@ -173,7 +175,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
   .studio .play{width:2.4rem;height:2.4rem}
   .studio .mode{height:1.9rem;padding:0 .6rem}
   .studio .mode .lbl{display:none}
-  .studio .paints{grid-template-columns:repeat(8,minmax(0,1fr));gap:.3rem;max-width:15rem}
+  .studio .paints{width:clamp(5.6rem,14vw,7.4rem);gap:.3rem}
   .studio .row2{flex-wrap:wrap;gap:.35rem}
   .studio .mixbar{width:3.6rem}
   .studio .mats{gap:.3rem}
@@ -213,7 +215,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
   </div>
   <div class="spin-hint" aria-live="polite"></div>
 </div>
-<div class="board-wrap"><div class="view"><canvas aria-label="Холст: касание — капля краски, проведение — мазок; колесо или щипок — масштаб"></canvas><canvas class="stroke" aria-hidden="true"></canvas></div></div>
+<div class="board-wrap"><div class="view"><canvas aria-label="Холст: касание — капля краски, проведение — мазок; колесо или щипок — масштаб"></canvas><canvas class="stroke" aria-hidden="true"></canvas></div><div class="paints" role="group" aria-label="Краски"></div></div>
 <div class="side">
   <h2>Своя <em>раскрутка</em></h2>
   <p>Наберите краску, капните или проведите по холсту — и раскрутите. Мокрые краски смешиваются; можно добавить ещё
@@ -224,7 +226,6 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
     <div class="media-row" role="group" aria-label="Краска"></div>
     <div class="mat-name" aria-live="polite"></div>
   </div>
-  <div class="paints" role="group" aria-label="Краски"></div>
   <div class="row2">
     <div class="sizes" role="group" aria-label="Размер капли"></div>
     <div class="mixer">
@@ -1636,6 +1637,8 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
     if (btn) btn.onclick = open;
     window.__openStudio = open;  // для проверки
 })();
+
+
 
 
 
