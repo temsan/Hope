@@ -132,9 +132,11 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
 .studio .med[aria-pressed=true]{background:#efe7d8;color:#050608}
 .studio .mat-name{font-size:.72rem;color:#efe7d8b3;letter-spacing:.04em}
 /* Краски — плавающая палитра в левом верхнем углу холста: ближе к работе, чем панель справа */
-.studio .paints{position:absolute;left:.55rem;top:.55rem;z-index:4;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+.studio .paints{position:absolute;left:.55rem;top:.55rem;z-index:4;cursor:grab;touch-action:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
   gap:.35rem;width:clamp(6.4rem,11vw,9rem);padding:.45rem;border-radius:.7rem;
   background:rgb(10 10 14 / .72);box-shadow:0 6px 18px #0008, inset 0 0 0 1px #efe7d81f;backdrop-filter:blur(6px)}
+.studio .paints.dragging{cursor:grabbing}
+.studio .paints .paint{cursor:pointer}
 .studio .paint{width:100%;height:auto;aspect-ratio:1;border-radius:46% 54% 50% 50%/55% 45% 55% 45%;border:0;cursor:pointer;padding:0;
   box-shadow:inset -4px -5px 8px #0006,inset 3px 3px 6px #fff4;transition:transform .15s}
 .studio .paint[aria-pressed=true]{transform:scale(1.18);outline:2px solid #efe7d8;outline-offset:3px}
@@ -263,6 +265,50 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
         };
         $('.paints').appendChild(b);
     });
+    // Палитра — плавающая: её можно утащить мышкой или пальцем в любое место холста. Позиция запоминается.
+    const PAL_KEY = 'hope-palette-pos';
+    let palPos = null, palDrag = null;
+    try { const v = JSON.parse(localStorage.getItem(PAL_KEY) || 'null'); if (Array.isArray(v) && v.length === 2) palPos = v; } catch (_) { /* хранилище недоступно */ }
+    function placePalette() {
+        const pal = $('.paints'), w = wrap.getBoundingClientRect();
+        if (!pal || !w.width) return;
+        let [x, y] = palPos || [8, 8];
+        x = Math.max(0, Math.min(w.width - pal.offsetWidth, x));
+        y = Math.max(0, Math.min(w.height - pal.offsetHeight, y));
+        pal.style.left = Math.round(x) + 'px';
+        pal.style.top = Math.round(y) + 'px';
+        palPos = [Math.round(x), Math.round(y)];
+    }
+    {
+        const pal = $('.paints');
+        pal.addEventListener('pointerdown', e => {
+            if (e.target.closest('.paint')) return;   // по краске — это выбор цвета, а не перенос
+            const r = pal.getBoundingClientRect();
+            palDrag = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top };
+            try { pal.setPointerCapture(e.pointerId); } catch (_) { /* указатель уже ушёл */ }
+            pal.classList.add('dragging');
+            e.preventDefault();
+        });
+        pal.addEventListener('pointermove', e => {
+            if (!palDrag || e.pointerId !== palDrag.id) return;
+            const w = wrap.getBoundingClientRect();
+            let x = e.clientX - palDrag.dx - w.left, y = e.clientY - palDrag.dy - w.top;
+            x = Math.max(0, Math.min(w.width - pal.offsetWidth, x));
+            y = Math.max(0, Math.min(w.height - pal.offsetHeight, y));
+            pal.style.left = Math.round(x) + 'px';
+            pal.style.top = Math.round(y) + 'px';
+            palPos = [Math.round(x), Math.round(y)];
+        });
+        const drop = e => {
+            if (!palDrag || e.pointerId !== palDrag.id) return;
+            palDrag = null;
+            pal.classList.remove('dragging');
+            try { pal.releasePointerCapture(e.pointerId); } catch (_) { /* уже отпущен */ }
+            try { localStorage.setItem(PAL_KEY, JSON.stringify(palPos)); } catch (_) { /* не запомним */ }
+        };
+        pal.addEventListener('pointerup', drop);
+        pal.addEventListener('pointercancel', drop);
+    }
     SIZES.forEach(([name, r], i) => {
         const b = document.createElement('button');
         b.className = 'size';
@@ -343,6 +389,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
         });
         makeGrid();
         fitViewport();
+        placePalette();
     }
 
     // Сетка мокрой краски: цвет (0..255) и влажность (0..1) в клетке CELL×CELL точек холста.
@@ -1639,6 +1686,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
     if (btn) btn.onclick = open;
     window.__openStudio = open;  // для проверки
 })();
+
 
 
 
