@@ -1104,7 +1104,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
                 const i = yy * fw + xx, add = .6 * (1 - q) ** 1.5, h0 = fH[i], tot = h0 + add;
                 const c = gradColor(cs, Math.min(1, Math.max(0, .5 + (dx * nx + dy * ny) / (2 * gr))));
                 // доливка ложится слоем сверху: новый цвет почти целиком закрывает прежний, как в заливке
-                const q2 = Math.min(1, add / (h0 * .25 + add));
+                const q2 = Math.min(1, add / (h0 * .06 + add));
                 fR[i] += (c[0] / 255 - fR[i]) * q2;
                 fG[i] += (c[1] / 255 - fG[i]) * q2;
                 fB[i] += (c[2] / 255 - fB[i]) * q2;
@@ -1252,7 +1252,9 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
             if (F < 0) { F = -F; s0 = j; d0 = i; }
             const hs = fH[s0], hd = fH[d0];
             F = Math.min(F, hs * .25);
-            const tot = hd + F, q = hd < .15 ? 1 : .2, wc = F * q / (hd + F * q);
+            // краска ложится на пустое почти своим цветом, а в уже лежащую — лишь чуть подмешивается: иначе
+            // десять мазков подряд усредняются в серое
+            const tot = hd + F, q = hd < .15 ? 1 : .04, wc = F * q / (hd + F * q);
             fR[d0] += (fR[s0] - fR[d0]) * wc; fG[d0] += (fG[s0] - fG[d0]) * wc;
             fB[d0] += (fB[s0] - fB[d0]) * wc; fC[d0] += (fC[s0] - fC[d0]) * wc;
             fH[d0] = tot; fH[s0] = hs - F;
@@ -1637,6 +1639,8 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
     if (btn) btn.onclick = open;
     window.__openStudio = open;  // для проверки
 })();
+
+
 
 
 
