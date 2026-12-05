@@ -132,9 +132,10 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
 .studio .med[aria-pressed=true]{background:#efe7d8;color:#050608}
 .studio .mat-name{font-size:.72rem;color:#efe7d8b3;letter-spacing:.04em}
 /* Краски — плавающая палитра в левом верхнем углу холста: ближе к работе, чем панель справа */
-.studio .paints{position:absolute;left:.55rem;top:.55rem;z-index:4;cursor:grab;touch-action:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+.studio .paints{position:absolute;left:.55rem;top:.55rem;z-index:6;cursor:grab;touch-action:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
   gap:.35rem;width:clamp(6.4rem,11vw,9rem);padding:.45rem;border-radius:.7rem;
-  background:rgb(10 10 14 / .72);box-shadow:0 6px 18px #0008, inset 0 0 0 1px #efe7d81f;backdrop-filter:blur(6px)}
+  background:transparent;box-shadow:none;transition:background .2s, box-shadow .2s}
+.studio .paints:hover,.studio .paints.dragging{background:rgb(10 10 14 / .55);box-shadow:0 10px 26px #0007, inset 0 0 0 1px #efe7d81a;backdrop-filter:blur(4px)}
 .studio .paints.dragging{cursor:grabbing}
 .studio .paints .paint{cursor:pointer}
 .studio .paint{width:100%;height:auto;aspect-ratio:1;border-radius:46% 54% 50% 50%/55% 45% 55% 45%;border:0;cursor:pointer;padding:0;
@@ -217,7 +218,7 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
   </div>
   <div class="spin-hint" aria-live="polite"></div>
 </div>
-<div class="board-wrap"><div class="view"><canvas aria-label="Холст: касание — капля краски, проведение — мазок; колесо или щипок — масштаб"></canvas><canvas class="stroke" aria-hidden="true"></canvas></div><div class="paints" role="group" aria-label="Краски"></div></div>
+<div class="board-wrap"><div class="view"><canvas aria-label="Холст: касание — капля краски, проведение — мазок; колесо или щипок — масштаб"></canvas><canvas class="stroke" aria-hidden="true"></canvas></div></div>
 <div class="side">
   <h2>Своя <em>раскрутка</em></h2>
   <p>Наберите краску, капните или проведите по холсту — и раскрутите. Мокрые краски смешиваются; можно добавить ещё
@@ -235,7 +236,8 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
       <button class="mixbar" type="button" aria-label="Краска на кисти; нажмите, чтобы развернуть переход" title="Краска на кисти: нажмите — переход наоборот"></button>
     </div>
   </div>
-</div>`;
+</div>
+<div class="paints" role="group" aria-label="Краски"></div>`;
     document.body.appendChild(root);
 
     const cv = root.querySelector('canvas'), ctx = cv.getContext('2d'), $ = s => root.querySelector(s);
@@ -269,32 +271,36 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
     const PAL_KEY = 'hope-palette-pos';
     let palPos = null, palDrag = null;
     try { const v = JSON.parse(localStorage.getItem(PAL_KEY) || 'null'); if (Array.isArray(v) && v.length === 2) palPos = v; } catch (_) { /* хранилище недоступно */ }
+    // Палитра живёт в координатах мастерской и может стоять в любом углу экрана, а не только над холстом.
     function placePalette() {
-        const pal = $('.paints'), w = wrap.getBoundingClientRect();
-        if (!pal || !w.width) return;
-        let [x, y] = palPos || [8, 8];
-        x = Math.max(0, Math.min(w.width - pal.offsetWidth, x));
-        y = Math.max(0, Math.min(w.height - pal.offsetHeight, y));
+        const pal = $('.paints'), RW = root.clientWidth, RH = root.clientHeight;
+        if (!pal || !RW || !RH) return;
+        let [x, y] = palPos || [10, 10];
+        x = Math.max(0, Math.min(RW - pal.offsetWidth, x));
+        y = Math.max(0, Math.min(RH - pal.offsetHeight, y));
         pal.style.left = Math.round(x) + 'px';
         pal.style.top = Math.round(y) + 'px';
         palPos = [Math.round(x), Math.round(y)];
     }
     {
         const pal = $('.paints');
+        // При щипковом масштабе страницы мастерская сжата transform'ом — переводим экранные пиксели в её собственные.
+        const localScale = () => { const r = root.getBoundingClientRect(); return root.clientWidth ? (r.width / root.clientWidth) || 1 : 1; };
         pal.addEventListener('pointerdown', e => {
             if (e.target.closest('.paint')) return;   // по краске — это выбор цвета, а не перенос
-            const r = pal.getBoundingClientRect();
-            palDrag = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top };
+            const s = localScale(), r = pal.getBoundingClientRect();
+            palDrag = { id: e.pointerId, dx: (e.clientX - r.left) / s, dy: (e.clientY - r.top) / s };
             try { pal.setPointerCapture(e.pointerId); } catch (_) { /* указатель уже ушёл */ }
             pal.classList.add('dragging');
             e.preventDefault();
         });
         pal.addEventListener('pointermove', e => {
             if (!palDrag || e.pointerId !== palDrag.id) return;
-            const w = wrap.getBoundingClientRect();
-            let x = e.clientX - palDrag.dx - w.left, y = e.clientY - palDrag.dy - w.top;
-            x = Math.max(0, Math.min(w.width - pal.offsetWidth, x));
-            y = Math.max(0, Math.min(w.height - pal.offsetHeight, y));
+            const rr = root.getBoundingClientRect(), s = localScale(), RW = root.clientWidth, RH = root.clientHeight;
+            let x = (e.clientX - rr.left) / s - palDrag.dx;
+            let y = (e.clientY - rr.top) / s - palDrag.dy;
+            x = Math.max(0, Math.min(RW - pal.offsetWidth, x));
+            y = Math.max(0, Math.min(RH - pal.offsetHeight, y));
             pal.style.left = Math.round(x) + 'px';
             pal.style.top = Math.round(y) + 'px';
             palPos = [Math.round(x), Math.round(y)];
@@ -1686,6 +1692,9 @@ html.studio-on,html.studio-on body{overscroll-behavior:none}
     if (btn) btn.onclick = open;
     window.__openStudio = open;  // для проверки
 })();
+
+
+
 
 
 
