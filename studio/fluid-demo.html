@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Жидкость на WebGL2 — проба</title>
+<meta name="theme-color" content="#050608">
+<style>
+  html, body { height: 100%; margin: 0; background: #050608; color: #efe7d8; overflow: hidden; font-family: Manrope, sans-serif; }
+  #fluid { display: block; width: 100vw; height: 100vh; touch-action: none; cursor: crosshair; }
+  .note { position: fixed; left: 1rem; bottom: 1rem; max-width: 22rem; padding: .7rem .9rem; border-radius: .6rem;
+          background: rgb(8 8 12 / .66); color: #efe7d8b8; font-size: .8rem; line-height: 1.5; backdrop-filter: blur(6px); }
+  .note a { color: #d6b775; }
+</style>
+</head>
+<body>
+<canvas id="fluid"></canvas>
+<div class="note">Проба движка из <a href="https://github.com/loicmagne/webgl2_fluidsim" target="_blank" rel="noopener">webgl2_fluidsim</a>: ведите мышью — краска уходит в поток, крутите колесо — размер капли. Это не мастерская, отдельная страница для сравнения.</div>
+<script src="../assets/fluid-gl.js"></script>
+<script>
+  (function () {
+    const canvas = document.getElementById('fluid');
+    const fluid = new FluidGL(canvas);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const fit = () => fluid.resize(Math.round(innerWidth * dpr), Math.round(innerHeight * dpr));
+    fit();
+    addEventListener('resize', fit);
+
+    const palette = ['#d6322b', '#e0b13a', '#2f6fd0', '#3aa76d', '#8a5cc4', '#efe7d8', '#c97b3c', '#e08fb0'];
+    let hue = 0, brush = 26, tilt = [0, 0], drag = null;
+
+    const rgb = hex => { const n = parseInt(hex.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
+
+    canvas.addEventListener('pointerdown', e => {
+      if (e.button === 2) { drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; return; }
+      hue++;
+      fluid.splat(e.clientX / innerWidth, 1 - e.clientY / innerHeight, brush / Math.min(innerWidth, innerHeight), rgb(palette[hue % palette.length]));
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (drag && e.pointerId === drag.id) {
+        tilt = [(e.clientX - drag.x) / innerWidth, -(e.clientY - drag.y) / innerHeight];
+        return;
+      }
+      if (!e.buttons) return;
+      const W = innerWidth, H = innerHeight;
+      fluid.splat(e.clientX / W, 1 - e.clientY / H, brush / Math.min(W, H), rgb(palette[hue % palette.length]), (e.movementX || 0) / W * 6, -(e.movementY || 0) / H * 6);
+    });
+    addEventListener('pointerup', () => { drag = null; tilt = [0, 0]; });
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+    addEventListener('wheel', e => { brush = Math.max(6, Math.min(90, brush + Math.sign(e.deltaY) * 4)); }, { passive: true });
+
+    let last = 0;
+    const loop = now => {
+      const dt = last ? Math.min(.05, (now - last) / 1000) : .016;
+      last = now;
+      fluid.step(dt, 0, 0, tilt[0] * .5 * 8, tilt[1] * .5 * 8);
+      fluid.render();
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  })();
+</script>
+</body>
+</html>
